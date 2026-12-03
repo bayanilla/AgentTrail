@@ -6,7 +6,9 @@ into the same report. When the results say an Explorer page was written next to 
 """
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import os
 import re
@@ -136,7 +138,10 @@ def _outbound_lines(contacts: list[dict], hints: list[dict], callbacks: list[dic
     return lines + _callback_lines(callbacks, callbacks_total)
 
 
-RECON_ALSO = {"finding": "a finding below", "lead": "a lead below", "published address": "a published attacker address"}
+SIGN_NAMES = {"starter_ports": "Opened with a tool's starter port set", "front_pages": "Read the front page of many hosts",
+              "recon_files": "Fetched the files web recon reads first", "content_discovery": "Guessed paths",
+              "srv_sweep": "Asked for many SRV services", "oob_callback": "Called an out-of-band test service"}
+RECON_ALSO = {"finding": "also a finding", "lead": "also a lead", "published address": "a published attacker address"}
 
 
 def _recon_lines(items: list[dict], total: int) -> list[str]:
@@ -157,7 +162,7 @@ def _recon_lines(items: list[dict], total: int) -> list[str]:
         signs, hosts = [], []
         for g in r["signs"]:
             more = f" and {g['hosts_total'] - len(g['hosts']):,} more" if g["hosts_total"] > len(g["hosts"]) else ""
-            signs.append(f"**{_cell(g['label'])}**: {_cell(g['detail'])}")
+            signs.append(f"**{SIGN_NAMES.get(g['kind'], g['kind'])}** ({_cell(g['label'])}): {_cell(g['detail'])}")
             hosts.append(f"{', '.join(g['hosts'])}{more}")
         lines.append(f"| {where} | {'; '.join(signs)} | {'; '.join(hosts)} | {_when(r['first'])} to "
                      f"{_when(r['last'])} | {RECON_ALSO.get(r.get('also') or '', '')} |")
@@ -171,8 +176,16 @@ def _recon_line(st: dict) -> str:
     if not r.get("check"):
         return "- Recon: not checked (recon.check is off)."
     sets = "; ".join(f"{label} ({', '.join(str(p) for p in ports)})" for label, ports in r.get("starter_sets", {}).items())
+    files = "; ".join(f"{label} ({', '.join(paths)})" for label, paths in r.get("recon_files", {}).items())
     return (f"- Recon: a source whose first {r['opener_seconds']:g} seconds on a host tried every port of a starter "
-            f"set, and at most {r['max_extra_ports']} other(s), is listed: {sets or 'no sets'}.")
+            f"set, and at most {r['max_extra_ports']} other(s), is listed: {sets or 'no sets'}. With Zeek's http.log: "
+            f"{r['min_recon_files']}+ kinds of recon file asked of one host ({files or 'none'}); "
+            f"{r['discovery_min_requests']:,}+ requests to one host in an hour with "
+            f"{r['discovery_min_missing_share']:.0%}+ not found; the front page of {r['root_probe_min_hosts']}+ hosts "
+            f"in an hour. With Zeek's dns.log: {r['srv_min_services']}+ different SRV services asked for in an hour; "
+            "an internal host asking for an out-of-band test service: "
+            + ("; ".join(f"{label} ({', '.join(items)})" for label, items in r.get("oob_names", {}).items()) or "none")
+            + ".")
 
 
 def _read_from(files: list[dict]) -> str:
@@ -1009,13 +1022,82 @@ def title(res: dict, page: str = "PentAIWatch report") -> str:
     return f"{name} · {page}" if name else page
 
 
+RECON_CSV_COLUMNS = ["address", "internal", "network", "recon_seen", "variant", "detail", "hosts", "hosts_total",
+                     "events", "first_seen", "last_seen", "also"]
+
+
+def _csv_cell(value) -> str:
+    """A value for a spreadsheet: text that a spreadsheet would run as a formula is quoted with '."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def recon_csv(res: dict) -> str:
+    """The Recon section as CSV, one row per recon sign: every address, not only those the report
+    lists (results.json has all of them too)."""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(RECON_CSV_COLUMNS)
+    for r in res["detection"].get("recon") or []:
+        for g in r["signs"]:
+            w.writerow([_csv_cell(v) for v in (
+                r["source"], "yes" if r["internal"] else "no", r.get("network") or "", SIGN_NAMES.get(g["kind"], g["kind"]),
+                g["label"], g["detail"], " ".join(g["hosts"]), g["hosts_total"], g["events"], g["first"], g["last"],
+                r.get("also") or "")])
+    return buf.getvalue()
+
+
+def recon_markdown(res: dict) -> str:
+    """A report of the starting phase alone, to hand on: the Recon section, what each sign means,
+    where the checks come from, and what could be checked."""
+    det = res["detection"]
+    st = res["settings"]
+    items = det.get("recon") or []
+    lines = ["# PentAIWatch recon report", "", *_intro(res),
+             f"The starting phase of an engagement, from {_all([SOURCE_TEXT.get(s, s) for s in res['log_sources']]) or 'no usable log'}"
+             f" between {_when(det['lookback_start'] or '')} and {_when(det['lookback_end'] or '')}. All times are UTC. "
+             "The full report has everything else the run found.", ""]
+    if items:
+        lines += _recon_lines(items, det.get("recon_total") or 0)
+    else:
+        lines += ["## Recon: the starting phase", "", "No address made the opening moves the checks below look for.", ""]
+    lines += ["## What each sign means", "",
+              "- **Opened with a tool's starter port set**: the first two minutes on a host tried a small fixed set "
+              "of ports, the one Strix and Decepticon tell their agent to try first.",
+              "- **Read the front page of many hosts**: one source asked for the front page of many hosts in an hour, "
+              "to learn what each one is, as ARTEX's enrichment probe and httpx do.",
+              "- **Fetched the files web recon reads first**: robots.txt, security.txt, OpenID metadata, GraphQL, "
+              "API descriptions, several kinds asked of one host.",
+              "- **Guessed paths**: hundreds of requests to one host in an hour, most of them not found, as ffuf, "
+              "gobuster and katana give.",
+              "- **Asked for many SRV services**: a DNS sweep of service records, as bbot's common-SRV check does. "
+              "The asker can be your resolver, asking for every client.",
+              "- **Called an out-of-band test service**: an internal host asked for an interactsh name. A scanner's "
+              "test payload makes a vulnerable server do that.", "",
+              "None of these flags a source: a person or a plain scanner can make the same moves. They were written "
+              "from the tools' published source (ARTEX, artex-global, Strix, Decepticon and bbot, read 2026-12-03); "
+              "none was run and nothing was copied from them. METHODS.md lists the files.", "",
+              "## Settings used", "", _recon_line(st), ""]
+    rows = [c for c in det.get("coverage") or [] if c["detector"].startswith("Recon")]
+    if rows:
+        lines += ["## What could be checked", "", "| Check | Coverage | Why | MITRE techniques |", "|---|---|---|---|"]
+        lines += [f"| {c['detector']} | {c['status'].capitalize()} | {c['detail']} | {', '.join(c.get('techniques') or [])} |"
+                  for c in rows]
+        lines.append("")
+    return "\n".join(lines)
+
+
 def write_all(res: dict, outdir: str) -> dict[str, str]:
-    """Write results.json, report.md and report.html into ``outdir``; returns {name: path}."""
+    """Write results.json, report.md, report.html and the recon report (recon.md, recon.html,
+    recon.csv) into ``outdir``; returns {name: path}."""
     os.makedirs(outdir, mode=0o700, exist_ok=True)
     md = markdown(res)
+    recon_md = recon_markdown(res)
     paths = {}
     for name, text in (("results.json", json.dumps(res, indent=2) + "\n"), ("report.md", md),
-                       ("report.html", to_html(md, title(res)))):
+                       ("report.html", to_html(md, title(res))), ("recon.md", recon_md),
+                       ("recon.html", to_html(recon_md, title(res, "PentAIWatch recon report"))),
+                       ("recon.csv", recon_csv(res))):
         paths[name] = os.path.join(outdir, name)
         with open(paths[name], "w", encoding="utf-8") as fh:
             fh.write(text)

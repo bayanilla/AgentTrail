@@ -42,6 +42,8 @@ The output folder gets:
 | `explorer.html` | The [Explorer](#explorer): the same run as a map, one self-contained page. |
 | `report.md` | The same report as Markdown. |
 | `results.json` | Everything the report shows, as data. |
+| `recon.html`, `recon.md` | The [recon report](#recon-the-starting-phase): the starting phase alone, to hand on. |
+| `recon.csv` | The same, one row per recon sign, for a spreadsheet. |
 
 Give the run a name and a few lines about it with `--name "DMZ sweep review" --description
 "Case 42, asked by the SOC"`: they are shown at the top of the report and in the Explorer, and kept
@@ -428,10 +430,42 @@ names the files and dates). None of the tools was run and nothing was copied fro
   tried every port of a set, and at most `max_extra_ports` (2) others, is listed with the set's name.
   A source that tries far more than that on a host is a sweep, which the rest of the report scores.
 
+With Zeek's `http.log` beside the `conn.log` (plain HTTP only; it does not see inside TLS):
+
+- **Recon files.** The tools' web recon first reads what a site says about itself: robots.txt and
+  the sitemap, security.txt, OpenID or OAuth metadata, a GraphQL endpoint, an API description
+  (`recon_files`). An outside source that asked one host for `min_recon_files` (3) or more kinds of
+  them is listed. A search engine reads robots.txt and the sitemap, which are one kind here.
+- **Path guessing.** `discovery_min_requests` (200) or more requests to one host in one clock hour,
+  `discovery_min_missing_share` (60%) or more of them answered 404, as ffuf, gobuster or katana give.
+  All four tools ship one of these.
+- **Front-page probing.** One outside source reading the front page (`GET /`) of
+  `root_probe_min_hosts` (10) or more of your hosts in one clock hour, to learn what each one is.
+  The client name each request started its user agent with is listed: `Go-http-client` is what
+  ARTEX's enrichment probe sends unless the operator sets one, and `norma` is ARTEX's page fetcher.
+
+With Zeek's `dns.log`:
+
+- **SRV record sweep.** One address asking for `srv_min_services` (20) or more different SRV
+  services (`_ldap._tcp`, `_sip._tls`, `_autodiscover._tcp` and so on) in one clock hour, as
+  ARTEX's bbot common-SRV check and Strix's directory recon do. A Windows client asks for a handful.
+  In dns.log the asker is often your resolver, which asks for every client, so a busy resolver can
+  show up here: check which client was behind it.
+- **Out-of-band test service.** An internal host that looked up (or, in http.log and ssl.log,
+  connected to) one of `oob_names`: interactsh's public servers, which nuclei uses by default and
+  Strix names. A scanner's payload makes a vulnerable server call one, so a host of yours asking for
+  one probably ran a test payload somebody sent it. Look at what reached that host just before.
+
 Recon is seen, not an attack: a person typing the same nmap command looks the same. A recon sign
 never flags a source and never turns a lead into a flag. The section says when the same address is
 also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
 `starter_sets` takes your own sets (a name and its ports; an empty list drops a set).
+
+The Recon section is in the report, and a run's page on the upload page lists the addresses under
+*Recon seen*. The **recon report** is the starting phase on its own, to hand to someone:
+`recon.html` (open it, print it or save it as PDF from the browser), `recon.md`, and `recon.csv`
+(one row per sign: address, what was seen, hosts, counts, times; a cell that a spreadsheet would run
+as a formula starts with `'`). The run's page links all three, and the CSV downloads.
 
 ### MITRE ATT&CK and ATLAS labels
 
@@ -607,6 +641,21 @@ first is used, a warning names the others, and `--config` settles it.
       "Quick web and SSH check (Strix, Decepticon)": [22, 80, 443, 8080, 8443],
       "Host discovery probes (Strix)": [22, 80, 443, 445, 3389],
       "Windows and SSH service check (Strix)": [22, 80, 443, 445, 3389, 5985, 5986]
+    },
+    "recon_files": {
+      "robots.txt or sitemap": ["/robots.txt", "/sitemap.xml"],
+      "security.txt": ["/.well-known/security.txt", "/security.txt"],
+      "OpenID or OAuth metadata": ["/.well-known/openid-configuration", "/.well-known/oauth-authorization-server", "/.well-known/jwks.json"],
+      "GraphQL endpoint": ["/graphql", "/v1/graphql", "/api/graphql"],
+      "API description": ["/openapi.json", "/swagger.json", "/v2/api-docs", "/v3/api-docs", "/swagger-ui.html"]
+    },
+    "min_recon_files": 3,
+    "discovery_min_requests": 200,
+    "discovery_min_missing_share": 0.6,
+    "root_probe_min_hosts": 10,
+    "srv_min_services": 20,
+    "oob_names": {
+      "interactsh (nuclei, Strix)": ["oast.pro", "oast.live", "oast.site", "oast.online", "oast.fun", "oast.me"]
     }
   },
   "targets": {

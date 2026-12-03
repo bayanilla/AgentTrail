@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from dataclasses import dataclass
 
 from ..errors import MissingField
 from ..schema import START_NONE, START_ZEEK_TS, Flow, ParseStats, ThreatEvent, WebHit, ZeekEvent
@@ -119,12 +120,77 @@ WEB_NAME_FIELD = {"http": "host", "dns": "query", "ssl": "server_name"}
 MAX_WEB_TEXT = 300               # a user agent or a name is cut to this many characters
 
 
-def web_matcher(web):
-    """(user-agent patterns, names) from the ``web`` settings, lower-cased once per file:
-    [(pattern, tool)] and [(name, kind of name)]."""
-    agents = [(p.lower(), tool) for tool, pats in web.user_agents.items() for p in pats if p.strip()]
-    names = [(n.lower().strip("."), label) for label, items in web.names.items() for n in items if n.strip(".")]
-    return agents, names
+@dataclass
+class ZeekOptions:
+    """What the http, dns and ssl records are checked for: the ``web`` settings and the ``recon``
+    settings, each None when its check is off."""
+    web: object = None
+    recon: object = None
+
+
+def web_matcher(web, recon=None):
+    """(user-agent patterns, names, recon files) from the ``web`` and ``recon`` settings, lower-cased
+    once per file: [(pattern, tool)], [(name, kind of name)] and {path: kind of file}, or None for
+    the recon files when the recon check is off."""
+    agents = ([(p.lower(), tool) for tool, pats in web.user_agents.items() for p in pats if p.strip()]
+              if web is not None else [])
+    names = ([(n.lower().strip("."), label) for label, items in web.names.items() for n in items if n.strip(".")]
+             if web is not None else [])
+    files = ({p.lower().rstrip("/") or "/": label for label, paths in recon.recon_files.items() for p in paths}
+             if recon is not None else None)
+    oob = ([(n.lower().strip("."), label) for label, items in recon.oob_names.items() for n in items if n.strip(".")]
+           if recon is not None else [])
+    return agents, names, files, oob
+
+
+def _either_check(matcher) -> str:
+    agents, names, files, _ = matcher
+    parts = (["agentic tools' user agents and watched names (the web settings)"] if agents or names else []) + (
+        ["recon (the recon settings)"] if files is not None else [])
+    return " and ".join(parts) or "nothing"
+
+
+def client_name(user_agent: str) -> str:
+    """The client a user agent names first: the text before its first "/" or space, such as
+    Go-http-client, python-requests, curl or Mozilla. '(none)' when it is empty."""
+    head = re.split(r"[/ ]", user_agent.strip(), maxsplit=1)[0] if user_agent.strip() else ""
+    return head[:40] or "(none)"
+
+
+def _recon_hits(rec: dict, src: str, dst: str, files: dict):
+    """The recon WebHits of one http record (``recon`` settings): every request counted, with a
+    404 told apart (kind "request"); a request for a recon file (kind "recon_file"); a GET of the
+    front page, by the client its user agent names (kind "front_page")."""
+    ts, port = parse_ts(rec.get("ts")), clean_port(rec.get("id.resp_p"))
+    if ts is None:
+        return
+    status = to_int(rec.get("status_code"))
+    yield WebHit(ts=ts, kind="request", label="404" if status == 404 else "", stream="http", src_ip=src,
+                 dst_ip=dst, dst_port=port, text="")
+    path = text(rec.get("uri")).split("?", 1)[0].split("#", 1)[0].lower()
+    path = path.rstrip("/") or ("/" if path else "")
+    label = files.get(path)
+    if label:
+        yield WebHit(ts=ts, kind="recon_file", label=label, stream="http", src_ip=src, dst_ip=dst, dst_port=port,
+                     text=path[:MAX_WEB_TEXT])
+    if path == "/" and text(rec.get("method")).upper() == "GET":
+        yield WebHit(ts=ts, kind="front_page", label=client_name(text(rec.get("user_agent"))), stream="http",
+                     src_ip=src, dst_ip=dst, dst_port=port, text="")
+
+
+def _asked_name(rec: dict, stream: str) -> str:
+    """The name a dns query, an http Host or an ssl server name asked for, lower case, no final dot."""
+    name = text(rec.get(WEB_NAME_FIELD[stream])).lower().strip(".")
+    if stream == "http":
+        name = name.rsplit(":", 1)[0] if name.count(":") == 1 else name     # Host: name:port
+    return name
+
+
+def _srv_service(query: str) -> str:
+    """The service an SRV query asks for: its first two labels when both start with "_", such as
+    _ldap._tcp for _ldap._tcp.dc._msdcs.example.com. '' when it is not that shape."""
+    parts = query.lower().strip(".").split(".")
+    return ".".join(parts[:2])[:60] if len(parts) >= 3 and parts[0].startswith("_") and parts[1].startswith("_") else ""
 
 
 def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
@@ -132,10 +198,23 @@ def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
     contains a pattern, ignoring case. A name matches when it is a listed name or ends with "." and
     a listed name (api.x.ai matches api.x.ai, not max.ai)."""
     stats.web_rows[stream] += 1
-    agents, names = matcher
+    agents, names, files, oob = matcher
     src, dst = clean_ip(rec.get("id.orig_h")), clean_ip(rec.get("id.resp_h"))
     if not src or not dst:
         return
+    if stream == "http" and files is not None:
+        yield from _recon_hits(rec, src, dst, files)
+    if stream == "dns" and files is not None and text(rec.get("qtype_name")).upper() == "SRV":
+        service = _srv_service(text(rec.get("query")))
+        if service:
+            yield WebHit(ts=parse_ts(rec.get("ts")), kind="srv", label=service, stream=stream, src_ip=src, dst_ip=dst,
+                         dst_port=clean_port(rec.get("id.resp_p")), text="")
+    if oob:
+        asked = _asked_name(rec, stream)
+        label = next((label for n, label in oob if asked == n or asked.endswith("." + n)), None) if asked else None
+        if label:
+            yield WebHit(ts=parse_ts(rec.get("ts")), kind="oob", label=label, stream=stream, src_ip=src, dst_ip=dst,
+                         dst_port=clean_port(rec.get("id.resp_p")), text=asked[:MAX_WEB_TEXT])
     ts, port = None, None
     if stream == "http" and agents:
         ua = text(rec.get("user_agent"))
@@ -145,9 +224,7 @@ def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
             ts, port = parse_ts(rec.get("ts")), clean_port(rec.get("id.resp_p"))
             yield WebHit(ts=ts, kind="agent", label=tool, stream=stream, src_ip=src, dst_ip=dst, dst_port=port,
                          text=ua[:MAX_WEB_TEXT])
-    name = text(rec.get(WEB_NAME_FIELD[stream])).lower().strip(".")
-    if stream == "http":
-        name = name.rsplit(":", 1)[0] if name.count(":") == 1 else name     # Host: name:port
+    name = _asked_name(rec, stream)
     label = next((label for n, label in names if name == n or name.endswith("." + n)), None) if name else None
     if label:
         yield WebHit(ts=ts or parse_ts(rec.get("ts")), kind="name", label=label, stream=stream, src_ip=src,
@@ -235,7 +312,10 @@ def parse(path: str, stats: ParseStats, web=None):
     settings; when given, http, dns and ssl records are checked against them and only the matches
     are yielded (as WebHits)."""
     sep, fields, types, stream = "\t", None, None, stream_from_name(path)
-    matcher = web_matcher(web) if web is not None else None
+    if isinstance(web, ZeekOptions):
+        matcher = web_matcher(web.web, web.recon) if web.web is not None or web.recon is not None else None
+    else:
+        matcher = web_matcher(web) if web is not None else None
     set_sep, empty, unset = ",", "(empty)", "-"
     generic_streams: set[str] = set()
     with open_text(path) as fh:
@@ -318,8 +398,9 @@ def parse(path: str, stats: ParseStats, web=None):
             if item is not None:
                 yield item
     if stats.web_rows:
-        stats.note("checked for agentic tools' user agents and watched names (the web settings), "
-                   "and only matching records kept: "
+        what = _either_check(matcher)
+        hourly = " (for recon, counts per hour)" if matcher[2] is not None else ""
+        stats.note(f"checked for {what}, and only matching records kept{hourly}: "
                    + ", ".join(f"{n:,} {name} records" for name, n in sorted(stats.web_rows.items())))
     if generic_streams:
         stats.note("only conn sessions are used; other Zeek streams ("

@@ -211,7 +211,7 @@ def parse_file(job):
                         key = (r.kind, r.label, r.stream, r.src_ip, r.dst_ip, r.dst_port, r.text, hour)
                         have = web.get(key)
                         web[key] = [1, r.ts, r.ts] if have is None else [have[0] + 1, min(have[1], r.ts), max(have[2], r.ts)]
-                        kept += 1
+                        kept += r.kind in ("agent", "name", "oob")    # recon counts are not records kept
                 # other Zeek streams are read and set aside
         except MissingField as exc:      # a required field is missing: stop, naming the file
             raise MissingField(f"{name}: {exc}") from None

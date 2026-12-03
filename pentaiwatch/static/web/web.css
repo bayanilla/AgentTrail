@@ -44,7 +44,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0 14px;background:var(--pan
 td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 th{background:var(--code)} td.when{white-space:nowrap}
 .state-done{color:var(--ok)} .state-failed,.state-stopped{color:var(--bad)} .state-running{color:var(--accent)}
-.level{font-weight:600;color:var(--l1)} .level.t0{color:var(--t0)}
+.level{font-weight:600;color:var(--l1)} .level.t0{color:var(--t0)} .recon{font-weight:600}
 ul.flagged{padding-left:20px} ul.flagged li{margin:4px 0}
 p.open a{font-weight:600} p.about{white-space:normal;border-left:3px solid var(--line);padding-left:12px;margin:8px 0}
 #busy[hidden]{display:none}

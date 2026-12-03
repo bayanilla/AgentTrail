@@ -323,6 +323,30 @@ class RunFiles(Server):
         self.assertEqual(self.ask("GET", "/runs/no-such-run/status").status, 404)
         self.assertEqual(self.ask("GET", "/runs/..%2F/").status, 404)
 
+    def test_recon_is_shown_and_its_csv_is_a_download(self):
+        with open(os.path.join(self.root, "out", "recon.csv"), "w") as fh:
+            fh.write("address\n")
+        with open(os.path.join(self.root, "out", "recon.html"), "w") as fh:
+            fh.write("<p>recon</p>")
+        jobs.write_status(self.root, {"state": "done", "started": "2026-01-01T00:00:00Z", "summary": {
+            "recon": [{"source": "198.51.100.150", "internal": False, "also": "lead", "hosts": 3,
+                       "signs": ["Quick web and SSH check (Strix, Decepticon)"]},
+                      {"source": "10.10.1.12", "internal": True, "also": "", "hosts": 1, "signs": ["<b>x</b>"]}],
+            "recon_total": 25}})
+        base = "/runs/r1_2026-01-01_00-00-00/"
+        page = self.ask("GET", base).body
+        self.assertIn("Recon seen: the starting phase", page)
+        self.assertIn("25 addresses made the opening moves", page)
+        self.assertIn("<code>198.51.100.150</code> <span class=\"recon\">Recon</span>: Quick web and SSH check "
+                      "(Strix, Decepticon), 3 hosts · also a lead", page)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", page)
+        self.assertIn("and 23 more in the recon report", page)
+        self.assertIn('href="recon.html"', page)
+        self.assertIn('<a href="recon.csv" download>', page)
+        r = self.ask("GET", base + "recon.csv")
+        self.assertEqual(r.headers["content-disposition"], 'attachment; filename="recon.csv"')
+        self.assertIsNone(self.ask("GET", base + "report.html").headers.get("content-disposition"))
+
     def test_recent_ignores_other_folders(self):
         os.makedirs(os.path.join(self.data, ".hidden"))
         os.makedirs(os.path.join(self.data, "no-status"))
