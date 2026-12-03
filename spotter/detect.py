@@ -345,6 +345,7 @@ class OutboundContact:
     last: str
     log_sources: list[str]
     c2: list[str] = field(default_factory=list)   # command-and-control port names among those ports
+    tools: list[str] = field(default_factory=list)  # tools the list saw at the destination, if it says
 
 
 @dataclass
@@ -472,6 +473,7 @@ class KnownSource:
     targets: list[str] = field(default_factory=list)  # kinds of target among all the services it reached
     authorization: str = ""      # why a known_scanners.csv authorization for it did not cover it, if one did not
     nonstop: Nonstop | None = None   # active for most of a day or longer with no long break
+    tools: list[str] = field(default_factory=list)  # tools the list saw at the source, if it says
 
 
 @dataclass
@@ -772,7 +774,7 @@ def _outbound(con, cfg: Config, bad: dict[str, dict], start: datetime,
             host=host, network=nm.name(host), destination=dest, name=entry["name"], confidence=entry["confidence"],
             reference=entry["reference"], list_name=entry["list_name"], sessions=int(n), answered=int(answered),
             ports=[f"{p}/{pr}" if p is not None else pr for p, pr, _ in ports[:MAX_OUTBOUND_PORTS]],
-            first=_iso(first), last=_iso(last), log_sources=sorted(sensors),
+            first=_iso(first), last=_iso(last), log_sources=sorted(sensors), tools=list(entry.get("tools") or ()),
             c2=list(dict.fromkeys(named.get(p) or _range_tool(cfg, p) for p, pr, _ in ports
                                   if pr == "tcp" and (p in named or _range_tool(cfg, p))))))
     hints = [C2Hint(host=host, network=nm.name(host), destination=dest, port=int(port), tool=c2[port],
@@ -1578,7 +1580,7 @@ def _known_sources(con, bad: dict[str, dict], flagged: set[str], tports: dict[in
             hosts=int(hosts), services=[f"{h}:{p}/{pr}" if p is not None else f"{h}/{pr}" for h, p, pr, _ in
                                         svc[:MAX_KNOWN_SERVICES]],
             services_total=len(svc), first_seen=_iso(first), last_seen=_iso(last),
-            targets=_names(tports, [(p, pr) for _, p, pr, _ in svc])))
+            targets=_names(tports, [(p, pr) for _, p, pr, _ in svc]), tools=list(entry.get("tools") or ())))
     rank = {c: i for i, c in enumerate(("high", "medium", "low", ""))}
     return sorted(out, key=lambda k: (rank.get(k.confidence, 3), -k.sessions, k.source))
 
