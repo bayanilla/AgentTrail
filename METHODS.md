@@ -260,6 +260,27 @@ named: a set inside another (the five host-discovery ports inside the seven-port
 adds nothing. Outcome is not used, since a first look is mostly refused. A sweep that tries far
 more ports on a host is not an opening move of this kind; probing scores it.
 
+### Web recon (Zeek http.log)
+
+With the recon check on, every http.log record is counted per clock hour, per source, host and
+port, with the 404 answers counted apart (kind `request` in `web_hits`). A request whose path (the
+URI before any `?` or `#`, ignoring case and a final `/`) is in `recon.recon_files` is kept by its
+kind of file (`recon_file`), and a GET of `/` by the client name its user agent starts with
+(`front_page`): the text before the first `/` or space, such as `Go-http-client` or `Mozilla`. No
+URI, user agent or body is kept beyond that. Only outside sources that are not allowlisted, asking
+your hosts, are listed:
+
+- **Recon files**: `recon.min_recon_files` (3) or more kinds of file asked of one host in the
+  lookback. Each kind holds several paths, so a robots.txt and a sitemap are one kind.
+- **Path guessing**: in one clock hour, `recon.discovery_min_requests` (200) or more requests to one
+  host and `recon.discovery_min_missing_share` (0.6) or more of them answered 404.
+- **Front-page probing**: in one clock hour, the front pages of `recon.root_probe_min_hosts` (10) or
+  more hosts.
+
+A clock hour is used because the counts are kept per hour; a run that straddles the top of an hour
+is split in two, which can leave each half under a threshold. HTTPS is not seen: http.log only has
+what Zeek read in the clear.
+
 ### Sources read (2026-12-03)
 
 Each tool's current default branch was read on 2026-12-03. Nothing was run, and no code, wordlist,
