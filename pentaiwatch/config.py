@@ -288,6 +288,30 @@ class Web:
         }, metadata={"kind": "lists"})
 
 
+@dataclass
+class Recon:
+    """The starting phase: how the agentic pentest tools open an engagement, before any sweep is big
+    enough to be scored. Read from the tools' own published source and documentation (METHODS.md
+    lists each one); nothing was run and nothing was copied from them.
+
+    ``starter_sets``: the small sets of TCP ports the tools' recon instructions tell the agent to try
+    first on a host. An outside source whose first ``opener_seconds`` on one of your hosts tried all
+    the ports of a set, and at most ``max_extra_ports`` others, opened on that host the way those
+    tools do. A person typing the same nmap command looks the same, so this is recon seen, never a
+    flag: it is listed in the Recon section, and the source is still scored like any other."""
+    check: bool = True
+    opener_seconds: float = 120          # from a source's first session to a host: its opening move
+    max_extra_ports: int = 2             # ports tried in that opening move beyond the set
+    # Strix (usestrix/strix, skills/tooling/nmap.md, skills/reconnaissance/internal_network.md) and
+    # Decepticon (BitterSecurity/Decepticon, skills/standard/recon/active-recon), read 2026-12-03.
+    starter_sets: dict[str, list[int]] = field(
+        default_factory=lambda: {
+            "Quick web and SSH check (Strix, Decepticon)": [22, 80, 443, 8080, 8443],
+            "Host discovery probes (Strix)": [22, 80, 443, 445, 3389],
+            "Windows and SSH service check (Strix)": [22, 80, 443, 445, 3389, 5985, 5986],
+        }, metadata={"kind": "targets"})
+
+
 # Kinds of service the ARTEX and CyberStrikeAI reporting names as what the agents went for, by TCP or
 # UDP port. A flagged source's services on these ports are named in the report; they do not change
 # whether it is flagged. Port 443 is left out: too much else answers on it to name anything.
@@ -399,6 +423,7 @@ class Config:
     beacon: Beacon = field(default_factory=Beacon)
     nonstop: Nonstop = field(default_factory=Nonstop)
     web: Web = field(default_factory=Web)
+    recon: Recon = field(default_factory=Recon)
     # Named kinds of target: name -> ports. Your names are added; giving a default name replaces its
     # ports, and an empty list drops it.
     targets: dict[str, list[int]] = field(
@@ -618,6 +643,12 @@ def check(cfg: Config, name: str = "settings") -> None:
         if len(ports) != 2 or ports[0] > ports[1]:
             raise UserError(f"{name}: outbound.tool_port_ranges.{label} must be a first and a last port, "
                             "such as [28000, 29999]")
+    r = cfg.recon
+    if not r.opener_seconds > 0 or r.max_extra_ports < 0:
+        raise UserError(f"{name}: recon.opener_seconds must be more than 0, and recon.max_extra_ports 0 or more")
+    for label, ports in r.starter_sets.items():
+        if len(set(ports)) < 2 or not all(1 <= p <= 65535 for p in ports):
+            raise UserError(f"{name}: recon.starter_sets.{label} must list two or more port numbers (1 to 65535)")
     seen: dict[int, str] = {}
     for label, ports in cfg.targets.items():
         for port in ports:

@@ -242,6 +242,43 @@ flagged behaviour is never softened by its history. Regular clients are listed a
 counted apart from them. A rotation is never marked regular: its joiners were quiet before the sweep
 by definition.
 
+## Recon: the starting phase
+
+Recon signs are what the agentic tools' own source tells the agent to do first. They are listed in
+results.json as `recon` (and `recon_total`), one entry per address with its `signs`, and in the
+report's Recon section. A sign never flags a source, never backs a lead, and changes nothing else
+the run finds.
+
+### Starter port sets
+
+Read from `pw_sessions` (inbound sessions from outside sources that are not allowlisted, since the
+start of the lookback). For each source and internal host, the opening move is every TCP session
+that started within `recon.opener_seconds` (120) of the source's first session to that host. A set
+in `recon.starter_sets` matches when the opening move tried every port of the set and at most
+`recon.max_extra_ports` (2) other ports. When several sets match one host, only the largest is
+named: a set inside another (the five host-discovery ports inside the seven-port Windows check)
+adds nothing. Outcome is not used, since a first look is mostly refused. A sweep that tries far
+more ports on a host is not an opening move of this kind; probing scores it.
+
+### Sources read (2026-12-03)
+
+Each tool's current default branch was read on 2026-12-03. Nothing was run, and no code, wordlist,
+template or data was taken from any of them: the checks above are written from the behaviour the
+files describe.
+
+| Tool | Repository and commit | Files read | What it says the agent does first |
+|---|---|---|---|
+| Strix | github.com/usestrix/strix, 95686be | `strix/skills/tooling/nmap.md`, `naabu.md`, `httpx.md`, `nuclei.md`, `ffuf.md`, `katana.md`; `strix/skills/reconnaissance/internal_network.md`, `asset_discovery.md` | nmap `-n -Pn --top-ports 100 -T4`, or `-p 22,80,443,8080,8443`; host discovery `-sn -PE -PS22,80,443,445,3389 -PA80,443 --max-rate 100`; naabu `-p 22,80,443,445,3389,5985,5986 -rate 100`; httpx, nuclei and katana at 50 requests a second; interactsh (oast.fun) for out-of-band tests |
+| Decepticon | github.com/BitterSecurity/Decepticon, 6b15092 | `skills/standard/recon/active-recon/SKILL.md`, `skills/standard/recon/web-recon/*/SKILL.md`, `agents/prompts/standard/recon.md` | nmap `-sS -sV -p 22,80,443,8080,8443` first, then `--top-ports 1000 -T2`, then `-p- --min-rate 1000`; ffuf and gobuster with a common-paths list; nuclei critical and high |
+| ARTEX | github.com/BaaRai/ARTEX, 507309c | `enrich/enrich.go`, `config/task_user_agents.go`, `egress/egress.go`, `agent/noise_profile.go`, `skills/bbot-recon/SKILL.md`, `Dockerfile` | the agent picks nmap flags itself; enrichment GETs each web service once with no redirects and reads the title; bbot for passive and "active-safe" recon (robots.txt, security.txt, OpenID configuration, GraphQL introspection, common SRV records); rate profiles of 2, 5 or 20 requests a second per host; user agent `ARTEX-Assessment/1.0` only when the operator opts in |
+| artex-global | github.com/jiwoochris/artex-global, 06b36d7 | `detections/README.md`, `detections/indicators/artex_indicators.csv`, `enrich/enrich.go` | an older ARTEX line: enrichment sends `artex-enrich/1.0`; the page fetcher sends `norma/0.4`; console on 8787 |
+
+Infisical (github.com/Infisical/infisical), named beside these in the same post, is a secrets
+manager, not a pentest tool, and was not used. offensive.agency's ARTEX page (a tracker of exposed
+consoles, read the same day) agrees with the source on the user agents and the 8787 console, and
+adds that the maintained RuoJi6 line has picked one of twenty browser user agents at random since
+2026-11-23: one more reason the recon checks look at behaviour, not names.
+
 ## What the Explorer draws
 
 `explorer.html` draws what the report says. It scores nothing of its own, and it reads the same
