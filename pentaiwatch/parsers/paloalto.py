@@ -75,6 +75,18 @@ def find_header(lines: list[str], fields: dict[str, list[str]]) -> tuple[str, in
     return None
 
 
+def _lined_up(get) -> bool:
+    """The needed values of a row hold what they should: addresses, a port, a protocol, an action
+    word and a byte count. False when a field too many or too few has moved them."""
+    proto = (get("protocol") or "").strip()
+    action = (get("action") or "").strip().replace(" ", "").replace("-", "")
+    return bool(clean_ip(get("source")) and clean_ip(get("destination"))
+                and clean_port(get("destination_port")) is not None
+                and clean_proto(proto) != "other"          # a name, or a number such as 6 for tcp
+                and action.isalpha() and clean_proto(action) == "other"
+                and to_int(get("bytes_received") or "0") is not None)
+
+
 def _seconds(value) -> int | None:
     """Elapsed time as whole seconds, or None when the cell holds no usable number."""
     n = to_int(value)
@@ -268,6 +280,7 @@ def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver, delim: str
 
     checked = False
     for row in reader:
+        stats.line = reader.line_num
         if not any(c.strip() for c in row):
             continue
         if not clean_ip(get("source")) and is_header(row, opt.fields):
@@ -277,6 +290,13 @@ def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver, delim: str
                 header, cols, checked = row, _columns(row, opt.fields), False
             continue
         stats.read += 1
+        if len(row) > len(header) and (any(c.strip() for c in row[len(header):]) or not _lined_up(get)):
+            # A field too many: usually a comma inside a value that was not quoted. Every column
+            # after it has moved, so nothing in the row can be trusted. (Empty cells past the end,
+            # from a comma at the end of each line, are fine when the needed values still fit.)
+            stats.drop(f"row has more fields than the header's {len(header)} "
+                       "(a comma inside a value that is not in quotes?)")
+            continue
         kind = (get("type") or "TRAFFIC").strip().upper()
         if kind == "THREAT":
             t = res.threat(get)
@@ -284,7 +304,10 @@ def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver, delim: str
                 yield t
             continue
         if kind != "TRAFFIC":
-            stats.drop(f"{kind} log type not used")
+            stats.drop(f"{kind[:40]} log type not used")
+            continue
+        if len(row) < len(header) and not (clean_ip(get("source")) and clean_ip(get("destination"))):
+            stats.drop(f"row has fewer fields than the header's {len(header)} (cut short, or a field missing)")
             continue
         if not checked:
             _require_columns(cols, header, opt)
@@ -304,14 +327,15 @@ def _syslog_lines(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver):
     threat_offsets = {k: v for k, v in opt.syslog_offsets.items()
                       if v is not None and shared_until is not None and v <= shared_until}
     threat_offsets.update(opt.threat_syslog_offsets)
-    for line in fh:
+    for n, line in enumerate(fh, 1):
+        stats.line = n
         if not line.strip():
             continue
         stats.read += 1
         row = next(csv.reader([line.strip()]), [])
         base = next((i for i, c in enumerate(row) if c.strip().upper() in LOG_TYPES), None)
         if base is None:
-            stats.drop("unrecognized line")
+            stats.drop("line has no TRAFFIC or THREAT field (not a Palo Alto log line)")
             continue
         kind = row[base].strip().upper()
         if kind not in ("TRAFFIC", "THREAT"):
@@ -333,7 +357,7 @@ def _syslog_lines(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver):
             _require_positions(opt)
             checked = True
         if max(base + (opt.syslog_offsets.get(k) or 0) for k in PA_REQUIRED) >= len(row):
-            stats.drop("line too short to hold the fields needed")
+            stats.drop("line too short to hold the fields needed (cut short, or another log layout)")
             continue
         flow = res.flow(get)
         if flow:
