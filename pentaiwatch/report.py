@@ -177,7 +177,10 @@ def _recon_line(st: dict) -> str:
             f"{r['min_recon_files']}+ kinds of recon file asked of one host ({files or 'none'}); "
             f"{r['discovery_min_requests']:,}+ requests to one host in an hour with "
             f"{r['discovery_min_missing_share']:.0%}+ not found; the front page of {r['root_probe_min_hosts']}+ hosts "
-            "in an hour.")
+            f"in an hour. With Zeek's dns.log: {r['srv_min_services']}+ different SRV services asked for in an hour; "
+            "an internal host asking for an out-of-band test service: "
+            + ("; ".join(f"{label} ({', '.join(items)})" for label, items in r.get("oob_names", {}).items()) or "none")
+            + ".")
 
 
 def _read_from(files: list[dict]) -> str:

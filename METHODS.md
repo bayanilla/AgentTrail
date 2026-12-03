@@ -281,6 +281,19 @@ A clock hour is used because the counts are kept per hour; a run that straddles 
 is split in two, which can leave each half under a threshold. HTTPS is not seen: http.log only has
 what Zeek read in the clear.
 
+### DNS recon (Zeek dns.log)
+
+An SRV query (`qtype_name` SRV) whose first two labels both start with `_` is counted per clock hour
+by its service, those two labels (`_ldap._tcp` for `_ldap._tcp.dc._msdcs.corp.example`), per asker
+and server (kind `srv`). An address that asked for `recon.srv_min_services` (20) or more different
+services in one clock hour is listed; an outside asker only when the server it asked is one of your
+hosts. The DNS servers asked are listed as its hosts.
+
+A dns query, http Host or ssl server name that is a name in `recon.oob_names`, or ends with "." and
+one, is kept with the name (kind `oob`). Only internal askers are listed: an outside address asking
+says nothing about your hosts. interactsh's default servers were read from
+projectdiscovery/interactsh `pkg/client/client.go` (commit 13e7f9b, 2026-12-02).
+
 ### Sources read (2026-12-03)
 
 Each tool's current default branch was read on 2026-12-03. Nothing was run, and no code, wordlist,
@@ -292,6 +305,7 @@ files describe.
 | Strix | github.com/usestrix/strix, 95686be | `strix/skills/tooling/nmap.md`, `naabu.md`, `httpx.md`, `nuclei.md`, `ffuf.md`, `katana.md`; `strix/skills/reconnaissance/internal_network.md`, `asset_discovery.md` | nmap `-n -Pn --top-ports 100 -T4`, or `-p 22,80,443,8080,8443`; host discovery `-sn -PE -PS22,80,443,445,3389 -PA80,443 --max-rate 100`; naabu `-p 22,80,443,445,3389,5985,5986 -rate 100`; httpx, nuclei and katana at 50 requests a second; interactsh (oast.fun) for out-of-band tests |
 | Decepticon | github.com/BitterSecurity/Decepticon, 6b15092 | `skills/standard/recon/active-recon/SKILL.md`, `skills/standard/recon/web-recon/*/SKILL.md`, `agents/prompts/standard/recon.md` | nmap `-sS -sV -p 22,80,443,8080,8443` first, then `--top-ports 1000 -T2`, then `-p- --min-rate 1000`; ffuf and gobuster with a common-paths list; nuclei critical and high |
 | ARTEX | github.com/BaaRai/ARTEX, 507309c | `enrich/enrich.go`, `config/task_user_agents.go`, `egress/egress.go`, `agent/noise_profile.go`, `skills/bbot-recon/SKILL.md`, `Dockerfile` | the agent picks nmap flags itself; enrichment GETs each web service once with no redirects and reads the title; bbot for passive and "active-safe" recon (robots.txt, security.txt, OpenID configuration, GraphQL introspection, common SRV records); rate profiles of 2, 5 or 20 requests a second per host; user agent `ARTEX-Assessment/1.0` only when the operator opts in |
+| bbot (run by ARTEX) | github.com/blacklanternsecurity/bbot, 806554d | `bbot/modules/dnscommonsrv.py`, `robots.py`, `securitytxt.py`, `oauth.py`, `graphql_introspection.py`; `bbot/core/helpers/dns/helpers.py` | 148 common SRV services asked of each domain name; robots.txt, security.txt, OpenID configuration and GraphQL endpoints fetched |
 | artex-global | github.com/jiwoochris/artex-global, 06b36d7 | `detections/README.md`, `detections/indicators/artex_indicators.csv`, `enrich/enrich.go` | an older ARTEX line: enrichment sends `artex-enrich/1.0`; the page fetcher sends `norma/0.4`; console on 8787 |
 
 Infisical (github.com/Infisical/infisical), named beside these in the same post, is a secrets

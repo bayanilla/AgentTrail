@@ -38,6 +38,7 @@ DETECTORS: dict[str, tuple[str, ...]] = {
     "outbound": ("Outbound to attacker infrastructure",),
     "recon_ports": ("Recon: tools' starter port sets",),
     "recon_web": ("Recon: web recon files, path guessing and front-page probing",),
+    "recon_dns": ("Recon: SRV record sweeps and out-of-band test services",),
 }
 # Rows of that table that are not detectors: a baseline, and levels that are not built.
 NOT_DETECTORS = ("Regular clients", "Levels 2 and 3 (threat logs)")
