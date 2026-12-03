@@ -47,9 +47,11 @@ from . import __version__, csp
 from .config import Config
 from .detect import TIMED, Detection, log_sources
 from .netmap import NetMap
+from .recon import SIGN_TEXT
 
 FILENAME = "explorer.html"
 MAX_SOURCES = 48        # outside sources on the arc
+MAX_RECON_SOURCES = 24  # outside sources drawn only for their recon (no sweep big enough to score)
 MAX_SUBNETS = 120       # subnets drawn as rings
 MAX_HOSTS = 2000        # hosts drawn as dots
 MAX_SERVICES = 200      # narrowed services listed per source
@@ -61,6 +63,7 @@ TIMELINE_LANES = 14             # subnets given a lane of their own on a Timelin
 SWEEP_FAILED, SWEEP_ANSWERED, SWEEP_OTHER, RETURN, LATER, UNTIMED = 0, 1, 2, 3, 4, 8
 SWEEP_ONLY = "Swept, did not narrow"
 OTHER_PACE = "Swept and narrowed, not at an agent's pace"
+RECON_ONLY = "Recon seen, no sweep big enough to score"
 VIEW_TABLES = ("pw_view_src", "pw_view_sh", "pw_view_nsvc", "pw_view_host", "pw_view_h", "pw_view_net",
                "pw_view_drawn")
 STATES = ("narrowed", "answered", "tried")          # a drawn host's state, most telling first
@@ -85,7 +88,7 @@ def empty() -> dict:
     return {"window": [None, None], "subnets": [], "hosts": [], "sources": [], "timelines": {},
             "counts": {"inbound_sessions": 0, "outside_sources": 0, "sweeping": 0, "narrowed": 0, "flagged": 0,
                        "sources_drawn": 0, "hosts_tried": 0, "hosts_drawn": 0, "subnets_tried": 0,
-                       "subnets_drawn": 0}}
+                       "subnets_drawn": 0, "recon": 0, "recon_drawn": 0, "recon_inside": 0}}
 
 
 def _iso(ts) -> str:
@@ -216,13 +219,18 @@ def collect(con, cfg: Config, detection: Detection) -> dict:
         SELECT s.src_ip FROM pw_sweep s JOIN pw_probe p USING (src_ip, k)
         WHERE NOT s.flagged ORDER BY s.narrowed DESC, p.services DESC, s.src_ip LIMIT ?""",
                                         [MAX_SOURCES - len(drawn)]).fetchall()]
-    if not drawn:
+    recon = {r.source: r for r in detection.recon if not r.internal}
+    # outside addresses that showed only recon: drawn after the sweeps, the most hosts first
+    recon_only = [r for r in recon if r not in drawn][:MAX_RECON_SOURCES]
+    out["counts"].update(recon=len(recon), recon_drawn=len([r for r in recon if r in drawn]) + len(recon_only),
+                         recon_inside=len([r for r in detection.recon if r.internal]))
+    if not drawn and not recon_only:
         return out
     nm = NetMap(cfg.networks)
     try:
-        _tables(con, drawn)
+        _tables(con, drawn, recon_only)
         out["counts"].update(_draw(con, out, nm))
-        out["sources"] = _sources(con, cfg, findings)
+        out["sources"] = _sources(con, cfg, findings, recon)
         out["counts"]["sources_drawn"] = len(out["sources"])
         out["timelines"] = _timelines(con, cfg, nm)
     finally:
@@ -231,20 +239,34 @@ def collect(con, cfg: Config, detection: Detection) -> dict:
     return out
 
 
-def _tables(con, drawn: list[str]) -> None:
+def _tables(con, drawn: list[str], recon_only: list[str] | None = None) -> None:
     """The working tables: the sources drawn (pw_view_src), what each did to each host inside its
     window (pw_view_sh), the services the flagged ones narrowed onto (pw_view_nsvc), each host's
-    subnet (pw_view_host) and one row per host over all drawn sources (pw_view_h)."""
+    subnet (pw_view_host) and one row per host over all drawn sources (pw_view_h).
+
+    A source drawn only for its recon (``recon_only``) has no sweep window (its k is NULL): its row in
+    pw_view_sh counts every session it sent to the host over the lookback, from pw_sessions."""
+    recon_only = recon_only or []
     con.execute("""
         CREATE OR REPLACE TEMP TABLE pw_view_src AS
         SELECT s.src_ip, s.k, s.narrowed, s.flagged, list_position(CAST($ips AS VARCHAR[]), s.src_ip) - 1 AS pos
-        FROM pw_sweep s WHERE list_contains(CAST($ips AS VARCHAR[]), s.src_ip)""", {"ips": drawn})
+        FROM pw_sweep s WHERE list_contains(CAST($ips AS VARCHAR[]), s.src_ip)
+        UNION ALL
+        SELECT src_ip, CAST(NULL AS BIGINT), false, false, len(CAST($ips AS VARCHAR[])) + i - 1
+        FROM (SELECT unnest(r) AS src_ip, generate_subscripts(r, 1) AS i FROM (SELECT CAST($recon AS VARCHAR[]) AS r))""",
+                {"ips": drawn, "recon": recon_only})
     con.execute("""
         CREATE OR REPLACE TEMP TABLE pw_view_sh AS
         SELECT d.src_ip, v.dst_ip, count(*) AS services,
                count(*) FILTER (v.first_outcome = 'failed') AS failed,
                count(*) FILTER (v.answered > 0) AS answered
         FROM pw_view_src d JOIN pw_svc v ON v.src_ip = d.src_ip AND v.bucket IN (d.k, d.k + 1)
+        GROUP BY ALL
+        UNION ALL
+        SELECT src_ip, dst_ip, count(*), count(*) FILTER (first_outcome = 'failed'), count(*) FILTER (answered > 0)
+        FROM (SELECT s.src_ip, s.dst_ip, s.dst_port, s.proto, arg_min(s.outcome, s.seq) AS first_outcome,
+                     count(*) FILTER (s.outcome = 'answered') AS answered
+              FROM pw_sessions s JOIN pw_view_src d ON d.src_ip = s.src_ip AND d.k IS NULL GROUP BY ALL)
         GROUP BY ALL""")
     con.execute("""
         CREATE OR REPLACE TEMP TABLE pw_view_nsvc AS
@@ -326,7 +348,14 @@ def _other_pace(con, cfg: Config) -> dict[str, dict]:
                                                                 "hi": float(t.pause_max_seconds)}).fetchall()}
 
 
-def _sources(con, cfg: Config, findings: dict) -> list[dict]:
+def _recon_item(r) -> list[dict]:
+    """A source's recon signs as the panel shows them (see recon.py)."""
+    return [{"kind": s.kind, "text": SIGN_TEXT.get(s.kind, s.kind), "label": s.label, "detail": s.detail,
+             "hosts": s.hosts, "hosts_total": s.hosts_total, "events": s.events, "first": s.first, "last": s.last}
+            for s in r.signs]
+
+
+def _sources(con, cfg: Config, findings: dict, recon: dict | None = None) -> list[dict]:
     """One entry per drawn source: the evidence the report gives for it, and what the map needs to
     draw it (its sweep per drawn subnet, the drawn hosts it tried, the services it narrowed onto)."""
     nets: dict[int, list] = {}
@@ -355,6 +384,12 @@ def _sources(con, cfg: Config, findings: dict) -> list[dict]:
         SELECT src_ip, count(*), min(start_ts), max(start_ts) FROM pw_sessions
         WHERE src_ip IN (SELECT src_ip FROM pw_view_src) GROUP BY src_ip""").fetchall()}
     other_pace = _other_pace(con, cfg)
+    recon = recon or {}
+    drawn_at = dict(con.execute("SELECT ip, pos FROM pw_view_drawn").fetchall()) if recon else {}
+
+    def recon_hosts(r) -> list[int]:
+        """The drawn hosts its recon signs name (web and DNS signs can name hosts it sent no session to)."""
+        return sorted({int(drawn_at[h]) for sign in r.signs for h in sign.hosts if h in drawn_at})
     out = []
     for pos, src, narrowed, p_start, p_end, n_services, n_hosts, n_ports, failed, answered in con.execute("""
             SELECT d.pos, d.src_ip, d.narrowed, p.probe_start, p.probe_end, p.services, p.hosts, p.ports, p.failed,
@@ -383,6 +418,30 @@ def _sources(con, cfg: Config, findings: dict) -> list[dict]:
         item["hosts_elsewhere"] = int(n_hosts) - sum(n[1] for n in item["nets"])
         item["tried"] = tried.get(pos, [])
         item["answered"] = answered_hosts.get(pos, [])
+        if src in recon:
+            item.update(recon=_recon_item(recon[src]), recon_hosts=recon_hosts(recon[src]))
+        out.append(item)
+    # the sources drawn only for their recon: what they did over the lookback, from pw_sessions
+    for pos, src in con.execute("SELECT pos, src_ip FROM pw_view_src WHERE k IS NULL ORDER BY pos").fetchall():
+        r = recon[src]
+        n_services, n_hosts, n_ports, failed, answered = con.execute("""
+            SELECT count(*), count(DISTINCT dst_ip), count(DISTINCT dst_port) FILTER (proto IN ('tcp', 'udp')),
+                   count(*) FILTER (first_outcome = 'failed'), count(*) FILTER (answered > 0)
+            FROM (SELECT dst_ip, dst_port, proto, arg_min(outcome, seq) AS first_outcome,
+                         count(*) FILTER (outcome = 'answered') AS answered
+                  FROM pw_sessions WHERE src_ip = ? GROUP BY ALL)""", [src]).fetchone()
+        sessions, first, last = seen.get(src, (0, None, None))
+        item = {"ip": src, "flagged": False, "narrowed": False, "level": None, "recon_only": True,
+                "label": RECON_ONLY, "log_sources": log_sources(con, src),
+                "probe_start": r.first, "probe_end": r.last, "services_probed": int(n_services),
+                "hosts_probed": int(n_hosts), "ports_probed": int(n_ports),
+                "failed_share": round(failed / n_services, 3) if n_services else 0.0,
+                "services_answered": int(answered), "sessions": sessions,
+                "first_seen": _iso(first) if first else r.first, "last_seen": _iso(last) if last else r.last,
+                "campaign_hours": round((last - first).total_seconds() / 3600, 2) if first else 0.0,
+                "nets": nets.get(pos, []), "tried": tried.get(pos, []), "answered": answered_hosts.get(pos, []),
+                "recon": _recon_item(r), "recon_hosts": recon_hosts(r)}
+        item["hosts_elsewhere"] = int(n_hosts) - sum(n[1] for n in item["nets"])
         out.append(item)
     return out
 

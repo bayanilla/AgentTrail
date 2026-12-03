@@ -73,7 +73,7 @@ class SceneTests(Base):
         self.assertEqual(self.data["counts"], {
             "inbound_sessions": self.res["detection"]["inbound_sessions"], "outside_sources": 3, "sweeping": 2,
             "narrowed": 1, "flagged": 1, "sources_drawn": 2, "hosts_tried": 40, "hosts_drawn": 40, "subnets_tried": 2,
-            "subnets_drawn": 2})
+            "subnets_drawn": 2, "recon": 0, "recon_drawn": 0, "recon_inside": 0})
         # the page is told the timing settings of the run, so it can say what an agent's pace meant
         self.assertEqual(self.data["timing"], self.res["settings"]["timing"])
         self.assertEqual(self.data["window"], [self.res["detection"]["lookback_start"], self.res["detection"]["lookback_end"]])
@@ -129,7 +129,7 @@ class SceneTests(Base):
 
     def test_the_report_links_to_the_map_and_to_each_flagged_source_on_it(self):
         self.assertEqual(self.res["explorer"], {"file": "explorer.html", "sources_drawn": 2, "findings_drawn": 1,
-                                                "timelines": [sample.AGENT]})
+                                                "timelines": [sample.AGENT], "recon": []})
         md, page = self.read(self.paths["report.md"]), self.read(self.paths["report.html"])
         self.assertIn("[Open the Explorer](explorer.html)", md)
         self.assertIn(f"[Show this source on the map](explorer.html#source={sample.AGENT})", md)
@@ -193,7 +193,8 @@ class CutTests(Base):
         res, data, paths = self.run_logs(sample.client(random.Random(3)))
         self.assertEqual((data["sources"], data["hosts"], data["subnets"]), ([], [], []))
         self.assertEqual((data["counts"]["outside_sources"], data["counts"]["sweeping"]), (1, 0))
-        self.assertEqual(res["explorer"], {"file": "explorer.html", "sources_drawn": 0, "findings_drawn": 0, "timelines": []})
+        self.assertEqual(res["explorer"], {"file": "explorer.html", "sources_drawn": 0, "findings_drawn": 0, "timelines": [],
+                                           "recon": []})
         self.assertNotIn("explorer.html", self.read(paths["report.md"]))
         self.assertIn("<title>Explorer · PentAIWatch</title>", self.read(paths[explore.FILENAME]))
 
@@ -326,7 +327,7 @@ class OtherPaceTests(Base):
         # and the report links to the flagged source alone
         self.assertEqual(re.findall(r"explorer\.html#source=([0-9.]+)", self.read(paths["report.md"])), [sample.AGENT])
         self.assertEqual(res["explorer"], {"file": "explorer.html", "sources_drawn": 3, "findings_drawn": 1,
-                                           "timelines": [sample.AGENT, sample.FOLLOWER]})
+                                           "timelines": [sample.AGENT, sample.FOLLOWER], "recon": []})
 
 
 class ReportLinkTests(unittest.TestCase):

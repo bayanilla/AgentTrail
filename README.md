@@ -101,6 +101,12 @@ The page's own [security notes](#security-notes) are at the end of that section.
 - **The INTERNET arc.** The outside sources that swept sit on an arc above the network. A filled
   diamond is a flagged source. A hollow one swept and is not flagged: it did not narrow, or it
   narrowed at a pace that is not an agent's (click it to see which, and why).
+- **Recon.** An outside address that showed [recon](#recon-the-starting-phase) but did not sweep
+  enough to be scored sits at the end of the arc as a hollow teal diamond, with thin dashed teal
+  beams to the hosts its recon touched. The **Recon seen** list on the left names every drawn
+  address that showed recon (a flagged or swept one keeps its colour), and its panel lists each
+  sign with the hosts it touched; a host there opens on a click. Up to 24 recon-only addresses are
+  drawn; the report's Recon section links each drawn address to it on the map.
 - **Beams.** A dashed beam is a source's sweep of one subnet. A solid beam goes down to a host
   the source kept coming back to. With many sources the sweeps fade to a haze, so the solid
   beams stand out.
@@ -461,8 +467,8 @@ never flags a source and never turns a lead into a flag. The section says when t
 also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
 `starter_sets` takes your own sets (a name and its ports; an empty list drops a set).
 
-The Recon section is in the report, and a run's page on the upload page lists the addresses under
-*Recon seen*. The **recon report** is the starting phase on its own, to hand to someone:
+The Recon section is in the report, the [Explorer](#explorer) draws the outside addresses, and a
+run's page on the upload page lists the addresses under *Recon seen*. The **recon report** is the starting phase on its own, to hand to someone:
 `recon.html` (open it, print it or save it as PDF from the browser), `recon.md`, and `recon.csv`
 (one row per sign: address, what was seen, hosts, counts, times; a cell that a spreadsheet would run
 as a formula starts with `'`). The run's page links all three, and the CSV downloads.

@@ -122,7 +122,7 @@ class TimelineTests(Base):
         self.assertEqual([s["ip"] for s in self.data["sources"] if s["narrowed"]], [sample.AGENT, sample.FOLLOWER])
         self.assertNotIn(sample.SCANNER, self.data["timelines"])       # it swept and did not narrow
         self.assertEqual(self.res["explorer"], {"file": "explorer.html", "sources_drawn": 3, "findings_drawn": 1,
-                                                "timelines": [sample.AGENT, sample.FOLLOWER]})
+                                                "timelines": [sample.AGENT, sample.FOLLOWER], "recon": []})
         # the page is told the scoring window, which is one of the window lengths it offers
         self.assertEqual(self.data["window_hours"], self.res["settings"]["window_hours"])
 
