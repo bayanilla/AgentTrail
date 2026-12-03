@@ -3,7 +3,7 @@ import json
 import os
 import unittest
 
-from pentaiwatch.config import Config
+from spotter.config import Config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

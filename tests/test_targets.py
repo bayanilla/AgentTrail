@@ -7,9 +7,9 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import config
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter import config
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 from tests.test_steady import BRUTE, brute
 
@@ -27,7 +27,7 @@ class Targets(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings is not None:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         if known_bad:
             with open(os.path.join(src, "known_bad.csv"), "w", encoding="utf-8") as fh:
@@ -85,7 +85,7 @@ class Targets(unittest.TestCase):
                                ({"Mine": [3306]}, "is in both 'Database' and 'Mine'"),
                                ({"Database": True}, "must be a list of port numbers")):
             with self.subTest(targets=targets), self.assertRaises(UserError) as cm:
-                path = os.path.join(self.tmp.name, "pentaiwatch.json")
+                path = os.path.join(self.tmp.name, "spotter.json")
                 with open(path, "w", encoding="utf-8") as fh:
                     json.dump({"targets": targets}, fh)
                 config.read(path)

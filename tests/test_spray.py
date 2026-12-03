@@ -8,8 +8,8 @@ import random
 import tempfile
 import unittest
 
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 SPRAYER = "144.172.64.99"            # Microsoft's Storm-0940 spray address (on the bundled list)
@@ -39,7 +39,7 @@ class Spray(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions, **pa)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:

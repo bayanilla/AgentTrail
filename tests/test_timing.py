@@ -10,13 +10,13 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime
 
-from pentaiwatch import config
-from pentaiwatch.cli import main
-from pentaiwatch.config import Config
-from pentaiwatch.detect import LEVEL_1, detect
-from pentaiwatch.errors import UserError
-from pentaiwatch.load import load
-from pentaiwatch.pipeline import run
+from spotter import config
+from spotter.cli import main
+from spotter.config import Config
+from spotter.detect import LEVEL_1, detect
+from spotter.errors import UserError
+from spotter.load import load
+from spotter.pipeline import run
 from tests import kit, sample
 
 PERSON = "203.0.113.91"       # sweeps and narrows, then waits a minute or more between bursts
@@ -196,7 +196,7 @@ class SettingsTests(Base):
 
     def test_settings_file_sets_them_and_refuses_what_cannot_work(self):
         def read(data):
-            path = self.path("pentaiwatch.json")
+            path = self.path("spotter.json")
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump({"timing": data}, fh)
             return config.read(path).timing

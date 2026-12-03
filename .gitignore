@@ -4,6 +4,9 @@ __pycache__/
 .vscode/
 .env
 # Outputs of a run
+spotter_out/
+spotter_runs/
+# ... and their names from before the rename to Spotter
 pentaiwatch_out/
 pentaiwatch_runs/
 # Local settings and branding used for testing; never commit

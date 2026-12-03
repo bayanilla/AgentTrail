@@ -6,9 +6,9 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import config, explore, report
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter import config, explore, report
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 QUICK, DISCOVERY, PERSON = "198.51.100.150", "198.51.100.151", "198.51.100.152"
@@ -102,7 +102,7 @@ class Recon(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings is not None:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:
@@ -288,8 +288,8 @@ class Recon(unittest.TestCase):
             with self.subTest(bad=bad):
                 cfg = config.Config()
                 with self.assertRaises(UserError):
-                    config._apply(cfg, {"recon": bad}, "pentaiwatch.json", "")
-                    config.check(cfg, "pentaiwatch.json")
+                    config._apply(cfg, {"recon": bad}, "spotter.json", "")
+                    config.check(cfg, "spotter.json")
 
 
 if __name__ == "__main__":

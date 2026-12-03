@@ -52,7 +52,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
-from pentaiwatch import explore        # noqa: E402  (to read the data inside explorer.html)
+from spotter import explore        # noqa: E402  (to read the data inside explorer.html)
 from tests import kit, sample          # noqa: E402  (the synthetic agent)
 from to_paloalto import convert        # noqa: E402
 
@@ -182,9 +182,9 @@ def ground_truth(conn_log: str) -> dict:
 def analyze(name: str, inputs: list[str], work: str) -> dict:
     """Run the command line on ``inputs`` and return its results.json."""
     out = os.path.join(work, "runs", name)
-    cfg = os.path.join(work, "pentaiwatch.json")
+    cfg = os.path.join(work, "spotter.json")
     started = time.time()
-    done = subprocess.run([sys.executable, "-m", "pentaiwatch", "analyze", *inputs, "-o", out, "--config", cfg,
+    done = subprocess.run([sys.executable, "-m", "spotter", "analyze", *inputs, "-o", out, "--config", cfg,
                            "--workdir", os.path.join(work, "tmp")], cwd=ROOT, capture_output=True, text=True)
     if done.returncode:
         sys.exit(f"PentAIWatch failed on {name}:\n{done.stdout}\n{done.stderr}")
@@ -243,7 +243,7 @@ def timeline_of(pace: dict) -> dict:
 
 def main(data: str, work: str) -> int:
     os.makedirs(os.path.join(work, "agent"), exist_ok=True)
-    with open(os.path.join(work, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(work, "spotter.json"), "w", encoding="utf-8") as fh:
         json.dump({"internal_nets": [INTERNAL]}, fh)
     tsv = os.path.join(data, "wrccdc_tsv", "conn.log.gz")
     as_json = os.path.join(data, "wrccdc_json", "conn.json.gz")

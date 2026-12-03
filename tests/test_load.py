@@ -4,10 +4,10 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import netmap, scanners
-from pentaiwatch.errors import UserError
-from pentaiwatch.load import load
-from pentaiwatch.schema import START_FIELD, START_ZEEK_TS
+from spotter import netmap, scanners
+from spotter.errors import UserError
+from spotter.load import load
+from spotter.schema import START_FIELD, START_ZEEK_TS
 from tests import kit
 
 T0 = 1_790_000_000.0          # a whole second, so Palo Alto's one-second times line up

@@ -25,7 +25,7 @@ MARK = "data:image/svg+xml;base64," + base64.b64encode(MARK_SVG.encode()).decode
 
 
 def asset(name: str) -> str:
-    """A file from pentaiwatch/static/web, to inline into a page."""
+    """A file from spotter/static/web, to inline into a page."""
     with open(os.path.join(STATIC, name), encoding="utf-8") as fh:
         return fh.read()
 

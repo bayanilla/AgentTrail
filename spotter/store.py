@@ -88,11 +88,11 @@ class Store:
     def __init__(self, workdir: str | None = None, memory_limit: str | None = None,
                  budget: resources.Budget | None = None):
         """DuckDB's memory, threads and spill cap are sized to this machine (see resources.py);
-        ``memory_limit`` or $PENTAIWATCH_DUCKDB_MEMORY override the memory, clamped to a safe ceiling."""
-        base = workdir or os.environ.get("PENTAIWATCH_WORKDIR") or None
+        ``memory_limit`` or $SPOTTER_DUCKDB_MEMORY override the memory, clamped to a safe ceiling."""
+        base = workdir or os.environ.get("SPOTTER_WORKDIR") or None
         if base:
             os.makedirs(base, exist_ok=True)
-        self.dir = tempfile.mkdtemp(prefix="pentaiwatch-work-", dir=base)
+        self.dir = tempfile.mkdtemp(prefix="spotter-work-", dir=base)
         self.budget = budget or resources.plan(memory_limit, self.dir)
         self.con = duckdb.connect(os.path.join(self.dir, "work.duckdb"))
         no_downloads(self.con)

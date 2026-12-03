@@ -51,7 +51,7 @@ def check_results(res) -> dict:
     if not isinstance(res, dict):
         raise SavedRunError("This doesn't look like a PentAIWatch results.json: the top level is not an object.")
     tool = res.get("tool") if isinstance(res.get("tool"), dict) else {}
-    if tool.get("name") != "PentAIWatch":
+    if tool.get("name") not in ("PentAIWatch", "Spotter"):     # PentAIWatch: reports from before the rename
         raise SavedRunError("This results.json was not written by PentAIWatch.")
     version = res.get("schema_version")
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:

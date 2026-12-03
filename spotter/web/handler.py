@@ -30,7 +30,7 @@ from . import routes
 from .app import App
 
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
-TOKEN_COOKIE = "pentaiwatch_access"
+TOKEN_COOKIE = "spotter_access"
 # For answers that are not pages (JSON, text): nothing may run or load.
 PLAIN_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 HEADERS = {

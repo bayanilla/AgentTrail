@@ -3,7 +3,7 @@
 
 Checks every file git tracks (including files staged for the next commit) and fails, listing each problem, on:
 
-  local data    branding.json, .vulnscope/ and pentaiwatch_out/ folders, .env files (.env.example is fine).
+  local data    branding.json, .vulnscope/ and spotter_out/ folders, .env files (.env.example is fine).
                 Anything set for local testing stays on the analyst's machine.
   captures and  packet captures (.pcap, .pcapng, .cap, .pcapnano), Windows/Linux/macOS executables and
   binaries      libraries, archives. Checked by file name AND by the first bytes, so a renamed file is caught.
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 5 * 1024 * 1024
 
 LOCAL_NAMES = {"branding.json"}
-LOCAL_DIRS = {".vulnscope", "pentaiwatch_out", "pentaiwatch_runs"}
+LOCAL_DIRS = {".vulnscope", "spotter_out", "spotter_runs", "pentaiwatch_out", "pentaiwatch_runs"}
 BINARY_EXT = {".pcap", ".pcapng", ".cap", ".pcapnano", ".exe", ".dll", ".so", ".dylib", ".bin", ".msi", ".scr",
               ".zip", ".7z", ".rar", ".tar", ".tgz", ".gz", ".bz2", ".xz", ".jar", ".apk", ".iso", ".dmg"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".bmp", ".tif", ".tiff"}

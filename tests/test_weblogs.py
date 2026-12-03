@@ -6,8 +6,8 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 ARTEX_SRC, HEX_SRC, BROWSER = "198.51.100.140", "198.51.100.141", "198.51.100.142"
@@ -56,7 +56,7 @@ class WebLogs(unittest.TestCase):
         if ssl is not None:
             kit.write_zeek_log(os.path.join(src, "ssl.log"), "ssl", kit.SSL_FIELDS, kit.SSL_TYPES, ssl)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:

@@ -8,8 +8,8 @@ import random
 import tempfile
 import unittest
 
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 HOST, OTHER = "10.10.1.12", "10.10.2.40"
@@ -40,7 +40,7 @@ class Beacons(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:
@@ -114,7 +114,7 @@ class Beacons(unittest.TestCase):
             self.analyze([], settings={"beacon": {"min_sessions": 2}})
 
     def test_the_upload_page_lists_the_host_as_a_lead(self):
-        from pentaiwatch.web.jobs import summary
+        from spotter.web.jobs import summary
         src = os.path.join(self.tmp.name, "web")
         os.makedirs(src)
         kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions() + checkins())

@@ -19,7 +19,7 @@ links to a source. A page fails when
     Timeline link does not open that source's Timeline, or
   * a run in which nothing swept does not say so, or
   * the page or the report lets a script that did not come with it run, or lets anything be loaded
-    from or sent to another place (their Content-Security-Policy, pentaiwatch/csp.py, must stop both).
+    from or sent to another place (their Content-Security-Policy, spotter/csp.py, must stop both).
 
 What the page should draw is worked out here from the data packed inside it, not asked of the page.
 
@@ -46,7 +46,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from pentaiwatch import explore  # noqa: E402
+from spotter import explore  # noqa: E402
 from tests import kit, sample  # noqa: E402
 
 SETTLE_MS = 1500      # time for a step to settle and draw a few frames
@@ -116,7 +116,7 @@ def build_samples(work: Path) -> list[Path]:
             if firewall:
                 kit.write_paloalto(str(src / "traffic.csv"), sessions)
             (src / "network_map.csv").write_text(NETWORK_MAP, encoding="utf-8")
-            subprocess.run([sys.executable, "-m", "pentaiwatch", "analyze", str(src), "-o", str(out)],
+            subprocess.run([sys.executable, "-m", "spotter", "analyze", str(src), "-o", str(out)],
                            check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
         runs.append(out)
     return runs

@@ -1,8 +1,9 @@
-"""Command line: ``python -m pentaiwatch analyze <folder or files> -o <output folder>``, or
-``python -m pentaiwatch serve`` for the upload page."""
+"""Command line: ``python -m spotter analyze <folder or files> -o <output folder>``, or
+``python -m spotter serve`` for the upload page."""
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from . import __version__
@@ -12,16 +13,16 @@ from .pipeline import run
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
-        prog="pentaiwatch",
+        prog="spotter",
         description="Flag outside addresses that behave like agentic, AI-driven pentest tools.")
     ap.add_argument("--version", action="version", version=f"PentAIWatch {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("analyze", help="read logs and write the report")
     a.add_argument("files", nargs="+", metavar="PATH",
                    help="Zeek conn.log files, Palo Alto traffic logs, or folders that hold them")
-    a.add_argument("-o", "--out", default="pentaiwatch_out", help="output folder (default pentaiwatch_out)")
+    a.add_argument("-o", "--out", default="spotter_out", help="output folder (default spotter_out)")
     a.add_argument("--config", metavar="JSON",
-                   help="settings file (default: pentaiwatch.json in an input folder, else built-in defaults)")
+                   help="settings file (default: spotter.json in an input folder, else built-in defaults)")
     a.add_argument("--network-map", metavar="CSV",
                    help="your address ranges with names: cidr,name,type (default: network_map.csv in an input folder)")
     a.add_argument("--known-scanners", metavar="CSV",
@@ -40,8 +41,8 @@ def main(argv=None) -> int:
     s.add_argument("--port", type=int, help="port (default 8770, or the next free one)")
     s.add_argument("--allow-remote", action="store_true",
                    help="allow a --host other computers can reach; every request then needs a printed access token")
-    s.add_argument("--data-dir", default="pentaiwatch_runs",
-                   help="where each run's uploads and results are kept (default pentaiwatch_runs)")
+    s.add_argument("--data-dir", default="spotter_runs",
+                   help="where each run's uploads and results are kept (default spotter_runs)")
     s.add_argument("--max-upload-gb", type=float, default=20, help="largest upload in GB (default 20)")
     s.add_argument("--open", action="store_true", help="open the page in the default browser")
     args = ap.parse_args(argv)
@@ -49,6 +50,10 @@ def main(argv=None) -> int:
         from .web.server import serve
         if args.max_upload_gb <= 0:
             ap.error("--max-upload-gb must be more than 0")
+        if args.data_dir == "spotter_runs" and not os.path.exists(args.data_dir) and os.path.isdir("pentaiwatch_runs"):
+            args.data_dir = "pentaiwatch_runs"      # runs kept before the rename to Spotter stay listed
+            print("Using the runs in pentaiwatch_runs/ (from before the rename to Spotter). Rename the folder "
+                  "to spotter_runs/ when you like.", file=sys.stderr)
         serve(args.host, args.port, args.data_dir, int(args.max_upload_gb * 1024 ** 3), args.allow_remote, args.open)
         return 0
     try:

@@ -2,7 +2,7 @@
 (or the Run Python File button in VS Code). Stop it with Ctrl+C."""
 import sys
 
-from pentaiwatch.cli import main
+from spotter.cli import main
 
 if __name__ == "__main__":
     sys.exit(main(["serve", "--open", *sys.argv[1:]]))

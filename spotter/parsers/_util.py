@@ -129,7 +129,7 @@ def norm_header(h: str) -> str:
 
 
 # A .gz file may not expand beyond this many times its own size (real logs compress about
-# 5-20x), nor beyond PENTAIWATCH_MAX_GZ_BYTES when that is set. Stops decompression bombs
+# 5-20x), nor beyond SPOTTER_MAX_GZ_BYTES when that is set. Stops decompression bombs
 # from filling the disk with Parquet and spool files.
 MAX_GZ_RATIO = 200
 MIN_GZ_ALLOWANCE = 256 * 1024 * 1024
@@ -165,7 +165,7 @@ class _CappedGzip(io.RawIOBase):
         data = self._gz.read(min(len(b), self._left + 1))
         if len(data) > self._left:
             raise DecompressionLimit(f"decompresses to more than {self._limit // (1024 * 1024)} MB; "
-                                     "set PENTAIWATCH_MAX_GZ_BYTES to allow it")
+                                     "set SPOTTER_MAX_GZ_BYTES to allow it")
         self._left -= len(data)
         b[:len(data)] = data
         return len(data)
@@ -176,7 +176,7 @@ class _CappedGzip(io.RawIOBase):
 
 
 def gz_limit(path: str) -> int:
-    env = os.environ.get("PENTAIWATCH_MAX_GZ_BYTES")
+    env = os.environ.get("SPOTTER_MAX_GZ_BYTES")
     if env and env.isdigit():
         return int(env)
     return max(MIN_GZ_ALLOWANCE, os.path.getsize(path) * MAX_GZ_RATIO)

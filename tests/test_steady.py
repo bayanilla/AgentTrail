@@ -7,8 +7,8 @@ import random
 import tempfile
 import unittest
 
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 BRUTE = "198.51.100.150"
@@ -37,7 +37,7 @@ class Steady(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:

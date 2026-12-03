@@ -2,7 +2,7 @@
 # what is detected or flagged. Every id and name was read from MITRE's published data:
 #   ATT&CK  Enterprise ATT&CK 20.1   github.com/mitre-attack/attack-stix-data (enterprise-attack.json)
 #   ATLAS   ATLAS 2026.10            github.com/mitre-atlas/atlas-data (dist/v6/ATLAS-2026.10.yaml)
-# detector: a key from pentaiwatch/frameworks.py DETECTORS. framework: attack, atlas, or none (a
+# detector: a key from spotter/frameworks.py DETECTORS. framework: attack, atlas, or none (a
 # detector that describes no technique, with the reason in why). fit: direct (the detector sees the
 # technique itself) or possible (the behaviour is consistent with it; connection logs cannot confirm it).
 detector,framework,id,name,tactic,fit,why

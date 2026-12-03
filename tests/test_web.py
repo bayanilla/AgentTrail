@@ -1,4 +1,4 @@
-"""The upload page (python -m pentaiwatch serve): its safety checks, both ways of starting an
+"""The upload page (python -m spotter serve): its safety checks, both ways of starting an
 analysis, runs in the background, and serving a run's files. A real server on a free loopback port
 answers real HTTP requests."""
 import base64
@@ -17,8 +17,8 @@ from collections import namedtuple
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from pentaiwatch.web import jobs, multipart, runs, upload
-from pentaiwatch.web.server import is_loopback_host, make_handler
+from spotter.web import jobs, multipart, runs, upload
+from spotter.web.server import is_loopback_host, make_handler
 from tests import kit, sample
 
 Reply = namedtuple("Reply", "status headers body")
@@ -201,7 +201,7 @@ class Analyze(Server):
         with open(os.path.join(logs, "conn.log"), "rb") as fh:
             conn = fh.read()
         settings = json.dumps({"internal_nets": ["10.0.0.0/8"]}).encode()
-        r = self.upload([("folder", "case/zeek/conn.log", conn), ("folder", "case/pentaiwatch.json", settings),
+        r = self.upload([("folder", "case/zeek/conn.log", conn), ("folder", "case/spotter.json", settings),
                          ("files", "../../escape.log", b"")])
         self.assertEqual(r.status, 303)
         run_id, status = self.wait(r.headers["location"])
@@ -210,7 +210,7 @@ class Analyze(Server):
         root = os.path.join(self.data, run_id, "in")
         self.assertTrue(os.path.isfile(os.path.join(root, "case", "zeek", "conn.log")))
         report = self.ask("GET", f"/runs/{run_id}/report.md").body
-        self.assertIn(os.path.join("in", "case", "pentaiwatch.json") + " (found among the input files)", report)
+        self.assertIn(os.path.join("in", "case", "spotter.json") + " (found among the input files)", report)
         self.assertIn("1 source flagged", self.ask("GET", f"/runs/{run_id}/").body)
 
     def test_upload_over_the_cap_is_not_read(self):
@@ -222,7 +222,7 @@ class Analyze(Server):
 
     def test_upload_needs_free_disk(self):
         usage = namedtuple("usage", "total used free")(10 ** 12, 10 ** 12, 1024)
-        with mock.patch("pentaiwatch.web.upload.shutil.disk_usage", return_value=usage):
+        with mock.patch("spotter.web.upload.shutil.disk_usage", return_value=usage):
             r = self.upload([("files", "conn.log", b"x" * 100)])
         self.assertIn("not enough free disk space", r.body)
         self.assertEqual(os.listdir(self.data), [])
@@ -428,7 +428,7 @@ class Details(Server):
 class Reopen(Server):
     def finished(self, name="Saved one"):
         """A finished run's output folder, written by the command line."""
-        from pentaiwatch.pipeline import run
+        from spotter.pipeline import run
         out = os.path.join(self.tmp.name, "saved-out")
         run([self.logs()], out, report={"name": name, "description": "From before."})
         return out
@@ -443,7 +443,7 @@ class Reopen(Server):
         self.assertEqual(json.loads(kind.body), {"report": True})
         self.assertEqual(json.loads(self.ask("POST", "/folder-kind", json.dumps(
             {"csrf": self.app.csrf, "path": self.logs()})).body), {"report": False})
-        with mock.patch("pentaiwatch.pipeline.load", side_effect=AssertionError("the logs were read")):
+        with mock.patch("spotter.pipeline.load", side_effect=AssertionError("the logs were read")):
             r = self.open(out)
         self.assertEqual(r.status, 303, r.body)
         run_id = r.headers["location"].split("/")[2]
@@ -455,7 +455,7 @@ class Reopen(Server):
         self.assertNotIn("took", page)
         self.assertIn("**Report:** Saved one", self.ask("GET", f"/runs/{run_id}/report.md").body)
         explorer = self.ask("GET", f"/runs/{run_id}/explorer.html").body
-        from pentaiwatch import explore
+        from spotter import explore
         data = explore.read_data(explorer)
         self.assertEqual(data["report"]["name"], "Saved one")
         self.assertIn(sample.AGENT, data["timelines"])
@@ -491,6 +491,18 @@ class Reopen(Server):
             self.assertIn(says, html_unescape(r.body), says)
         self.assertEqual(os.listdir(self.data), [])             # nothing left behind
 
+    def test_reports_from_before_the_rename_still_open(self):
+        out = self.finished()
+        path = os.path.join(out, "results.json")
+        with open(path, encoding="utf-8") as fh:
+            res = json.load(fh)
+        res["tool"]["name"] = "PentAIWatch"                 # Spotter's name before the rename
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(res, fh)
+        r = self.open(out)
+        self.assertEqual(r.status, 303)
+        self.assertIn("/runs/", r.headers["location"])
+
     def test_a_damaged_explorer_page(self):
         out = self.finished()
         with open(os.path.join(out, "explorer.html"), "w", encoding="utf-8") as fh:
@@ -505,7 +517,7 @@ def html_unescape(text):
 
 class Clean(unittest.TestCase):
     def test_clean(self):
-        from pentaiwatch import details
+        from spotter import details
         self.assertEqual(details.clean(None, None), {"name": "", "description": ""})
         self.assertEqual(details.clean("  a \n b\t", "x\r\ny\r\rz"), {"name": "a b", "description": "x\ny\n\nz"})
         self.assertEqual(len(details.clean("n" * 500, "d" * 5000)["name"]), details.NAME_MAX)

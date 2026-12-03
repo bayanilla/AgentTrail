@@ -7,13 +7,13 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
-from pentaiwatch import config, engine
-from pentaiwatch.cli import main
-from pentaiwatch.config import Config
-from pentaiwatch.detect import LEVEL_1, detect
-from pentaiwatch.errors import MissingField, UserError
-from pentaiwatch.load import load
-from pentaiwatch.pipeline import run
+from spotter import config, engine
+from spotter.cli import main
+from spotter.config import Config
+from spotter.detect import LEVEL_1, detect
+from spotter.errors import MissingField, UserError
+from spotter.load import load
+from spotter.pipeline import run
 from tests import kit, sample
 
 
@@ -121,7 +121,7 @@ class SettingsTests(Base):
         self.assertIn(f"{len(sample.sessions()):,} session(s) are older than the 24-hour lookback", got.warnings[0])
 
     def test_settings_file(self):
-        p = self.path("pentaiwatch.json")
+        p = self.path("spotter.json")
         with open(p, "w") as fh:
             json.dump({"lookback_hours": 48, "allowlist": ["198.51.100.0/28"],
                        "probing": {"min_ports": 80}}, fh)
@@ -134,7 +134,7 @@ class SettingsTests(Base):
                               ({"lookback_hours": "two days"}, "must be a number"),
                               ({"allowlist": ["not-an-address"]}, "not an address"),
                               ({"probing": {"min_failed_share": 70}}, "between 0 and 1")):
-            p = self.path("pentaiwatch.json")
+            p = self.path("spotter.json")
             with open(p, "w") as fh:
                 json.dump(body, fh)
             with self.assertRaisesRegex(UserError, message):
@@ -221,7 +221,7 @@ class EndToEndTests(Base):
 
     def test_settings_file_in_the_folder_is_used(self):
         d = self.folder()
-        with open(os.path.join(d, "pentaiwatch.json"), "w") as fh:
+        with open(os.path.join(d, "spotter.json"), "w") as fh:
             json.dump({"allowlist": [sample.AGENT]}, fh)
         res, _ = run([d], self.path("out"), workdir=self.dir)
         self.assertEqual(res["detection"]["findings"], [])
@@ -233,19 +233,19 @@ class EndToEndTests(Base):
         # the list kept out.
         d = self.folder()
         hidden = sum(1 for x in sample.sessions() if x["src"] == sample.AGENT)
-        with open(os.path.join(d, "pentaiwatch.json"), "w") as fh:
+        with open(os.path.join(d, "spotter.json"), "w") as fh:
             json.dump({"allowlist": [sample.AGENT]}, fh)
         res, paths = run([d], self.path("out"), workdir=self.dir)
         det = res["detection"]
         self.assertEqual(det["findings"], [])
         self.assertEqual((det["never_flagged_sources"], det["never_flagged_sessions"]), (1, hidden))
         self.assertEqual(res["settings_files"], [
-            {"kind": "settings", "file": os.path.join(d, "pentaiwatch.json"), "found_in_input": True},
+            {"kind": "settings", "file": os.path.join(d, "spotter.json"), "found_in_input": True},
             {"kind": "network_map", "file": os.path.join(d, "network_map.csv"), "found_in_input": True}])
         md = self.read(paths["report.md"])
         self.assertIn(f"Left out of the scoring: {hidden:,} sessions from 1 outside source on the allowlist "
                       "or in known_scanners.csv.", md)
-        self.assertIn(f"- Read from: settings {os.path.join(d, 'pentaiwatch.json')} (found among the input files); "
+        self.assertIn(f"- Read from: settings {os.path.join(d, 'spotter.json')} (found among the input files); "
                       f"network map {os.path.join(d, 'network_map.csv')} (found among the input files).", md)
         self.assertIn(f"- Never flagged: {sample.AGENT}. That left out 1 outside source with {hidden:,} inbound "
                       "sessions.", md)
@@ -295,13 +295,13 @@ class EndToEndTests(Base):
     def test_two_settings_files_in_the_input_are_not_chosen_between_quietly(self):
         d = self.folder()
         os.makedirs(os.path.join(d, "site-b"))
-        first, second = os.path.join(d, "pentaiwatch.json"), os.path.join(d, "site-b", "pentaiwatch.json")
+        first, second = os.path.join(d, "spotter.json"), os.path.join(d, "site-b", "spotter.json")
         for path, allow in ((first, []), (second, [sample.AGENT])):
             with open(path, "w") as fh:
                 json.dump({"allowlist": allow}, fh)
         res, _ = run([d], self.path("out"), workdir=self.dir)
         self.assertEqual([w for w in res["warnings"] if "settings files" in w],
-                         [f"2 settings files (pentaiwatch.json) were found among the input files. Only {first} was "
+                         [f"2 settings files (spotter.json) were found among the input files. Only {first} was "
                           f"used; ignored: {second}. Name the one to use with --config."])
         self.assertEqual([f["source"] for f in res["detection"]["findings"]], [sample.AGENT])
         # naming one settles it: no warning, and the named file is the one used

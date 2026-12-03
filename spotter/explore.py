@@ -7,7 +7,7 @@ Two steps:
              and returns the scene as plain data: the sources drawn, the internal subnets and
              hosts they tried, and what each source did to each of them.
 ``write``    packs that data into the page together with the scripts and styles in
-             ``pentaiwatch/static``, so the page opens offline and straight from disk.
+             ``spotter/static``, so the page opens offline and straight from disk.
 
 What is drawn is what the report says. A source is drawn when the probing signal fired for it:
 the flagged ones with their finding, the others as "swept, did not narrow" or, when they narrowed

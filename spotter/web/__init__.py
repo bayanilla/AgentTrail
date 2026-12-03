@@ -1,4 +1,4 @@
-"""The upload page: ``python -m pentaiwatch serve`` (after VulnScope MAX's upload page).
+"""The upload page: ``python -m spotter serve`` (after VulnScope MAX's upload page).
 
 Pages and calls (routes.py):
   GET  /                      the upload page (upload.py)

@@ -6,9 +6,9 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import knownbad
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter import knownbad
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 LISTED = "31.40.205.155"          # in the bundled list (Unit 42, 2026-10-30)
@@ -131,13 +131,13 @@ class Detection(unittest.TestCase):
 
     def test_the_allowlist_wins_and_says_so(self):
         res, _ = self.analyze(sample.sessions() + visits(LISTED),
-                              {"pentaiwatch.json": json.dumps({"allowlist": [LISTED]})})
+                              {"spotter.json": json.dumps({"allowlist": [LISTED]})})
         self.assertEqual(res["detection"]["known_sources"], [])
         self.assertTrue(any("also on your allowlist" in w and LISTED in w for w in res["warnings"]))
 
     def test_the_bundled_list_can_be_turned_off(self):
         res, md = self.analyze(sample.sessions() + visits(LISTED),
-                               {"pentaiwatch.json": json.dumps({"known_bad_bundled": False})})
+                               {"spotter.json": json.dumps({"known_bad_bundled": False})})
         self.assertEqual(res["detection"]["known_sources"], [])
         self.assertIn("Flagged on sight: no list of attacker addresses", md)
 

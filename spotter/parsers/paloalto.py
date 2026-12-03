@@ -3,7 +3,7 @@
 Taken from VulnScope MAX (vulnflow/parsers/paloalto.py) and reworked so that nothing about the
 export's layout is fixed in code. The column names of a CSV export, the field positions of raw
 syslog lines, the action words that mean "stopped" and the subtypes to leave out all come from
-the settings (``paloalto`` in pentaiwatch.json; the defaults are in config.py).
+the settings (``paloalto`` in spotter.json; the defaults are in config.py).
 
 Two layouts are read, plain or ``.gz``:
 
@@ -217,7 +217,7 @@ def _require_columns(cols: dict[str, list[int]], header: list[str], opt: PaloAlt
                 "column (in the firewall's Monitor > Logs > Traffic view, add the column, then export).")
     raise MissingField(
         f"this Palo Alto export has no column for {wanted}. Its columns are: {shown}.{hint} "
-        "If the export names the column differently, put its name under paloalto.fields in pentaiwatch.json.")
+        "If the export names the column differently, put its name under paloalto.fields in spotter.json.")
 
 
 def _require_positions(opt: PaloAlto) -> None:
