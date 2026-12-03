@@ -42,7 +42,7 @@ const MOTION = !STILL && !matchMedia('(prefers-reduced-motion: reduce)').matches
 // ---------------------------------------------------------------- page chrome
 root.tabIndex = -1;
 root.innerHTML = `<canvas id="tl-canvas" aria-label="One source's sessions over time"></canvas><div id="tl-labels"></div>
-<header class="tl-top"><div class="tl-title"><div class="brand"><b>PentAIWatch</b><span class="view">Timeline</span></div><div class="s" id="tl-sub"></div></div>
+<header class="tl-top"><div class="tl-title"><div class="brand"><b>Spotter</b><span class="view">Timeline</span></div><div class="s" id="tl-sub"></div></div>
   <button type="button" id="tl-back" title="Back to the map (Esc)">← Map</button>
   <div class="seg" role="group" aria-label="View"><button type="button" data-view="flat" title="Flat view (2)">Flat</button><button type="button" data-view="3d" title="3D view (3)">3D</button><button type="button" class="on" aria-current="true" title="Timeline (Esc goes back to the map)">Timeline</button></div>
   <button type="button" id="tl-about-toggle" aria-controls="tl-about" aria-expanded="false" aria-label="What am I looking at?" title="What am I looking at? (?)">?</button></header>

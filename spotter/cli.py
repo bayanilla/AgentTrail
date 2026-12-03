@@ -14,8 +14,8 @@ from .pipeline import run
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="spotter",
-        description="Flag outside addresses that behave like agentic, AI-driven pentest tools.")
-    ap.add_argument("--version", action="version", version=f"PentAIWatch {__version__}")
+        description="Spot outside addresses doing recon on your network, whether a person or an AI agent drives it.")
+    ap.add_argument("--version", action="version", version=f"Spotter {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("analyze", help="read logs and write the report")
     a.add_argument("files", nargs="+", metavar="PATH",

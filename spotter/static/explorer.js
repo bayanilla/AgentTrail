@@ -1,4 +1,4 @@
-// PentAIWatch Explorer: the map of the outside sources that swept the network and the hosts they tried.
+// Spotter Explorer: the map of the outside sources that swept the network and the hosts they tried.
 //
 // What is drawn is this tool's own: sources on the INTERNET arc, each source's sweep as dashed beams to
 // the subnets it tried, and solid beams to the services it kept coming back to. How it is drawn and

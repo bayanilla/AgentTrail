@@ -1,4 +1,5 @@
-"""PentAIWatch: flags outside addresses that behave like agentic, AI-driven pentest tools."""
+"""Spotter: spots outside addresses doing recon on your network (sweeps, probing, narrowing in on what
+answered), whether a person or an AI agent drives it, and marks the ones paced like agentic pentest tools."""
 import os as _os
 
 __version__ = "0.1.0"

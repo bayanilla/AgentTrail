@@ -1,4 +1,4 @@
-"""Pieces the upload server's pages share: the page shell, PentAIWatch's mark, the "working"
+"""Pieces the upload server's pages share: the page shell, Spotter's mark, the "working"
 overlay, files from static/web/ and the policy each page is sent with.
 
 A page inlines everything it uses (it loads nothing else), and its Content-Security-Policy names
@@ -17,7 +17,7 @@ from collections.abc import Iterable
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "web")
 
-# PentAIWatch's mark: the diamond the Explorer draws for a flagged source, in level 1's colour.
+# Spotter's mark: the diamond the Explorer draws for a flagged source, in level 1's colour.
 MARK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3 61 32 32 61 3 32Z" '
             'fill="#d98845" stroke="#7a4512" stroke-width="2.5"/><path d="M32 17 47 32 32 47 17 32Z" '
             'fill="#f3c18f" opacity=".55"/></svg>')
@@ -47,7 +47,7 @@ def config_block(values: dict) -> str:
 
 
 def page(title: str, body: str, scripts: Iterable[str] = (), config: dict | None = None) -> tuple[str, str]:
-    """(HTML, policy) for a complete page in PentAIWatch's look, with ``scripts`` inlined at the end."""
+    """(HTML, policy) for a complete page in Spotter's look, with ``scripts`` inlined at the end."""
     scripts = list(scripts)
     doc = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
            '<meta name="viewport" content="width=device-width,initial-scale=1">'

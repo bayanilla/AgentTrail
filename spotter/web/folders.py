@@ -3,7 +3,7 @@ vulnflow/web/folders.py): the macOS Choose Folder dialog, or the in-page folder 
 
 Both give back a path only. The folder list shows folder names and how many files a folder holds,
 never a file's name or contents. MAX's container mode (finding a folder picked in the browser among
-the folders shared with a Docker container) is left out: PentAIWatch has no container yet.
+the folders shared with a Docker container) is left out: Spotter has no container yet.
 """
 from __future__ import annotations
 

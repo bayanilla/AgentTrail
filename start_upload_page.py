@@ -1,4 +1,4 @@
-"""Start PentAIWatch's upload page and open it in the browser: ``python start_upload_page.py``
+"""Start Spotter's upload page and open it in the browser: ``python start_upload_page.py``
 (or the Run Python File button in VS Code). Stop it with Ctrl+C."""
 import sys
 

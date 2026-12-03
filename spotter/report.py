@@ -739,7 +739,7 @@ def _intro(res: dict) -> list[str]:
 def markdown(res: dict) -> str:
     det = res["detection"]
     found = det["findings"]
-    lines = ["# PentAIWatch report", "", *_intro(res),
+    lines = ["# Spotter report", "", *_intro(res),
              f"{res['sessions']:,} sessions were read from "
              f"{_all([SOURCE_TEXT.get(s, s) for s in res['log_sources']]) or 'no usable log'}. "
              f"Scored: {det['inbound_sessions']:,} sessions from "
@@ -973,7 +973,7 @@ def _inline(text: str) -> str:
     return _LINK.sub(r'<a href="\2">\1</a>', text)
 
 
-def to_html(md: str, title: str = "PentAIWatch report") -> str:
+def to_html(md: str, title: str = "Spotter report") -> str:
     """The report's Markdown (headings, paragraphs, lists and tables only) as one HTML page."""
     out, mode = [], ""
 
@@ -1021,7 +1021,7 @@ def to_html(md: str, title: str = "PentAIWatch report") -> str:
             + "\n".join(out) + "\n</main></body></html>\n")
 
 
-def title(res: dict, page: str = "PentAIWatch report") -> str:
+def title(res: dict, page: str = "Spotter report") -> str:
     """A page's title, after the report name when there is one."""
     name = (res.get("report") or {}).get("name")
     return f"{name} · {page}" if name else page
@@ -1058,7 +1058,7 @@ def recon_markdown(res: dict) -> str:
     det = res["detection"]
     st = res["settings"]
     items = det.get("recon") or []
-    lines = ["# PentAIWatch recon report", "", *_intro(res),
+    lines = ["# Spotter recon report", "", *_intro(res),
              f"The starting phase of an engagement, from {_all([SOURCE_TEXT.get(s, s) for s in res['log_sources']]) or 'no usable log'}"
              f" between {_when(det['lookback_start'] or '')} and {_when(det['lookback_end'] or '')}. All times are UTC. "
              "The full report has everything else the run found.", ""]
@@ -1101,7 +1101,7 @@ def write_all(res: dict, outdir: str) -> dict[str, str]:
     paths = {}
     for name, text in (("results.json", json.dumps(res, indent=2) + "\n"), ("report.md", md),
                        ("report.html", to_html(md, title(res))), ("recon.md", recon_md),
-                       ("recon.html", to_html(recon_md, title(res, "PentAIWatch recon report"))),
+                       ("recon.html", to_html(recon_md, title(res, "Spotter recon report"))),
                        ("recon.csv", recon_csv(res))):
         paths[name] = os.path.join(outdir, name)
         with open(paths[name], "w", encoding="utf-8") as fh:

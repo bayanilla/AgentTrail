@@ -26,7 +26,7 @@ def make_handler(data_dir: str, max_upload: int = MAX_UPLOAD, access_token: str 
     whose Host header names this computer's loopback address (or one of ``allowed_hosts``)."""
     app = App(data_dir=data_dir, max_upload=max_upload, access_token=access_token,
               allowed_hosts=frozenset(h.lower() for h in allowed_hosts))
-    return type("PentAIWatchHandler", (Handler,), {"app": app})
+    return type("SpotterHandler", (Handler,), {"app": app})
 
 
 def is_loopback_host(host: str) -> bool:

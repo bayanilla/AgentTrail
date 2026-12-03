@@ -385,13 +385,13 @@ class Details(Server):
         self.assertEqual(status["state"], "done")
         self.assertRegex(run_id, r"^DMZ-sweep-review_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d$")
         md = self.ask("GET", f"/runs/{run_id}/report.md").body
-        self.assertIn(f"# PentAIWatch report\n\n**Report:** {self.NAME}\n\n> Case 42.\n> Asked by the SOC.\n\n> Second part.\n", md)
+        self.assertIn(f"# Spotter report\n\n**Report:** {self.NAME}\n\n> Case 42.\n> Asked by the SOC.\n\n> Second part.\n", md)
         page = self.ask("GET", f"/runs/{run_id}/report.html").body
-        self.assertIn("<title>DMZ &lt;sweep&gt; &amp; &quot;review&quot; · PentAIWatch report</title>", page)
+        self.assertIn("<title>DMZ &lt;sweep&gt; &amp; &quot;review&quot; · Spotter report</title>", page)
         self.assertIn("<blockquote>\n<p>Case 42.</p>\n<p>Asked by the SOC.</p>\n</blockquote>", page)
         self.assertNotIn("<sweep>", page)
         explorer = self.ask("GET", f"/runs/{run_id}/explorer.html").body
-        self.assertIn("<title>DMZ &lt;sweep&gt; &amp; &quot;review&quot; · Explorer · PentAIWatch</title>", explorer)
+        self.assertIn("<title>DMZ &lt;sweep&gt; &amp; &quot;review&quot; · Explorer · Spotter</title>", explorer)
         res = json.loads(self.ask("GET", f"/runs/{run_id}/results.json").body)
         self.assertEqual(res["report"], {"name": self.NAME, "description": "Case 42.\nAsked by the SOC.\n\nSecond part."})
         run_page = self.ask("GET", f"/runs/{run_id}/").body
@@ -422,7 +422,7 @@ class Details(Server):
         self.assertRegex(run_id, r"^[0-9a-f]{16}_")
         md = self.ask("GET", f"/runs/{run_id}/report.md").body
         self.assertNotIn("**Report:**", md)
-        self.assertIn("<title>PentAIWatch report</title>", self.ask("GET", f"/runs/{run_id}/report.html").body)
+        self.assertIn("<title>Spotter report</title>", self.ask("GET", f"/runs/{run_id}/report.html").body)
 
 
 class Reopen(Server):
@@ -478,8 +478,8 @@ class Reopen(Server):
             good = json.load(fh)
         cases = [("{not json", "is not valid JSON"),
                  (json.dumps([1]), "the top level is not an object"),
-                 (json.dumps({**good, "tool": {"name": "Other"}}), "was not written by PentAIWatch"),
-                 (json.dumps({**good, "schema_version": 99}), "newer PentAIWatch"),
+                 (json.dumps({**good, "tool": {"name": "Other"}}), "was not written by Spotter"),
+                 (json.dumps({**good, "schema_version": 99}), "newer Spotter"),
                  (json.dumps({**good, "detection": {"findings": [{}]}}), "a finding has no source"),
                  (json.dumps({**good, "sessions": good["sessions"] + 1}), "different analysis"),
                  (json.dumps({**good, "settings": None}), "can't be written out by this version")]
@@ -496,7 +496,7 @@ class Reopen(Server):
         path = os.path.join(out, "results.json")
         with open(path, encoding="utf-8") as fh:
             res = json.load(fh)
-        res["tool"]["name"] = "PentAIWatch"                 # Spotter's name before the rename
+        res["tool"]["name"] = "PentAIWatch"             # Spotter's name before the rename
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(res, fh)
         r = self.open(out)

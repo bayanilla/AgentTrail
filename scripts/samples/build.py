@@ -1,10 +1,10 @@
-"""Build PentAIWatch's two bundled samples and their Palo Alto versions.
+"""Build Spotter's two bundled samples and their Palo Alto versions.
 
 The samples are VulnScope MAX's ARTEX and CyberStrikeAI stories (samples/artex_ai_agentic_intrusion
 and samples/cyberstrike_ai_fortigate_intrusion at MAX commit cbdd106), fabricated and plain text.
 MAX's versions have no sweep: every outside source goes straight to the one or two services it
 uses, because MAX's story maps the targets through web requests, which a connection log does not
-show. PentAIWatch's copies add one, made up: before its first session, each outside source with 30
+show. Spotter's copies add one, made up: before its first session, each outside source with 30
 or more sessions sweeps the target's address range on a handful of common ports, about one probe a
 second, ending 90 seconds before that first session. What it later uses answers the sweep; nothing
 else does. Nothing else in the logs is changed. The sweep is the only part that is not MAX's.

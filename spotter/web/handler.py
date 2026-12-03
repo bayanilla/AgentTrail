@@ -48,7 +48,7 @@ QUIET = re.compile(r"/runs/[^/]+/status")   # the run page asks every two second
 class Handler(BaseHTTPRequestHandler):
     app: App                       # set on the subclass make_handler builds for one server
     timeout = 120                  # drop clients that stop sending mid-request
-    server_version = "PentAIWatch"
+    server_version = "Spotter"
     sys_version = ""
 
     # -- gate ---------------------------------------------------------------------------------

@@ -196,7 +196,7 @@ class CutTests(Base):
         self.assertEqual(res["explorer"], {"file": "explorer.html", "sources_drawn": 0, "findings_drawn": 0, "timelines": [],
                                            "recon": []})
         self.assertNotIn("explorer.html", self.read(paths["report.md"]))
-        self.assertIn("<title>Explorer · PentAIWatch</title>", self.read(paths[explore.FILENAME]))
+        self.assertIn("<title>Explorer · Spotter</title>", self.read(paths[explore.FILENAME]))
 
     def test_subnets_of_other_shapes(self):
         self.assertEqual(explore.subnet_of("10.47.23.82"), "10.47.23.0/24")

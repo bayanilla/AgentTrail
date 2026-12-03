@@ -1,4 +1,4 @@
-# Published addresses of ARTEX, CyberStrikeAI, Cairn and other AI-assisted intrusions, bundled with PentAIWatch.
+# Published addresses of ARTEX, CyberStrikeAI, Cairn and other AI-assisted intrusions, bundled with Spotter.
 # Built by scripts/known_bad/build.py from SecureDataSolutions/artex-hunting-pack iocs.csv
 # (MIT licence, Copyright (c) 2026 Secure Data Solutions, Inc.; sha256 d7700f8fd5d6507616a92e4bdf8b27bccb60f80cafb14d8ad4ca114d6cd52ee5)
 # the Unit 42 note of 2026-10-30, and reports of November 2026 by Unit 42, AWS, Elastic Security Labs

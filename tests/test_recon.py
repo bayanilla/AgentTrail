@@ -234,11 +234,11 @@ class Recon(unittest.TestCase):
         self.assertTrue(rows[-1]["detail"].startswith("looked up or connected to"))
         with open(paths["recon.md"], encoding="utf-8") as fh:
             md = fh.read()
-        self.assertTrue(md.startswith("# PentAIWatch recon report"))
+        self.assertTrue(md.startswith("# Spotter recon report"))
         self.assertIn("| Recon: tools' starter port sets | Checked |", md)
         self.assertNotIn("## Agentic activity", md)
         with open(paths["recon.html"], encoding="utf-8") as fh:
-            self.assertIn("<title>PentAIWatch recon report</title>", fh.read())
+            self.assertIn("<title>Spotter recon report</title>", fh.read())
 
     def test_recon_on_the_explorer(self):
         src = os.path.join(self.tmp.name, "map")

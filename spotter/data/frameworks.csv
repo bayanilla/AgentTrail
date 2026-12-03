@@ -1,4 +1,4 @@
-# MITRE ATT&CK and MITRE ATLAS labels for PentAIWatch's detectors. Labels only: nothing here changes
+# MITRE ATT&CK and MITRE ATLAS labels for Spotter's detectors. Labels only: nothing here changes
 # what is detected or flagged. Every id and name was read from MITRE's published data:
 #   ATT&CK  Enterprise ATT&CK 20.1   github.com/mitre-attack/attack-stix-data (enterprise-attack.json)
 #   ATLAS   ATLAS 2026.10            github.com/mitre-atlas/atlas-data (dist/v6/ATLAS-2026.10.yaml)

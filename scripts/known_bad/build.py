@@ -27,7 +27,7 @@ Usage:
   curl -sSLO https://raw.githubusercontent.com/SecureDataSolutions/artex-hunting-pack/main/iocs.csv
   python scripts/known_bad/build.py iocs.csv > spotter/data/known_bad.csv
 
-Nothing here downloads anything; PentAIWatch itself never goes online.
+Nothing here downloads anything; Spotter itself never goes online.
 """
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def main(path: str) -> None:
     with open(path, "rb") as fh:
         digest = hashlib.sha256(fh.read()).hexdigest()
     out = csv.writer(sys.stdout, lineterminator="\n")
-    print("# Published addresses of ARTEX, CyberStrikeAI, Cairn and other AI-assisted intrusions, bundled with PentAIWatch.")
+    print("# Published addresses of ARTEX, CyberStrikeAI, Cairn and other AI-assisted intrusions, bundled with Spotter.")
     print("# Built by scripts/known_bad/build.py from SecureDataSolutions/artex-hunting-pack iocs.csv")
     print(f"# (MIT licence, Copyright (c) 2026 Secure Data Solutions, Inc.; sha256 {digest})")
     print("# the Unit 42 note of 2026-10-30, and reports of November 2026 by Unit 42, AWS, Elastic Security Labs")

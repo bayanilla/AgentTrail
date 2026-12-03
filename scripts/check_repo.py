@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository hygiene check: things that must never be committed to PentAIWatch.
+"""Repository hygiene check: things that must never be committed to Spotter.
 
 Checks every file git tracks (including files staged for the next commit) and fails, listing each problem, on:
 

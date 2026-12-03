@@ -1,5 +1,5 @@
 # Settings for the code checks CI runs on every pull request (.github/workflows/ci.yml).
-# PentAIWatch is not installed as a package; this file only configures the tools.
+# Spotter is not installed as a package; this file only configures the tools.
 # Run them locally with:  pip install -r requirements-dev.txt
 #                         ruff check .  &&  mypy  &&  coverage run -m unittest discover -s tests -t . && coverage combine && coverage report
 
@@ -14,7 +14,7 @@ select = ["E4", "E7", "E9", "F"]
 ignore = ["E731", "E741"]
 
 [tool.mypy]
-# Lenient start. Checked against Python 3.10, the oldest version PentAIWatch supports, so a call
+# Lenient start. Checked against Python 3.10, the oldest version Spotter supports, so a call
 # to something newer (datetime.UTC, a 3.11+ fromisoformat format, ...) fails here before it
 # ships. Still checked: undefined names and attributes, wrong argument counts and names,
 # missing imports inside spotter, calls on None that cannot work.

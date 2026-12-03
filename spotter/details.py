@@ -1,7 +1,7 @@
 """The report details an analyst can give a run (after VulnScope MAX 6a7ac93, vulnflow/runname.py):
 a one-line name and a description, shown at the top of the report and in the Explorer, and kept in
 results.json as ``report``. MAX's third field, the network a report came from, is for its Compare
-page, which PentAIWatch does not have."""
+page, which Spotter does not have."""
 from __future__ import annotations
 
 import re

@@ -24,9 +24,10 @@ BUSY_MESSAGE = ("Another analysis is already running on this computer. Wait for 
                 "it is listed under Recent reports.")
 DISK_RESERVE = 2 * 1024 ** 3      # room left for the run's own working files besides an upload
 
-FORM = """<h1><img class="mark" src="{mark}" alt="">Analyze logs with PentAIWatch</h1>
-<p>Point PentAIWatch at a folder of Zeek <code>conn.log</code> files or Palo Alto traffic logs, or upload them. It flags
-outside addresses that behave like agentic, AI-driven pentest tools, and writes a report and an Explorer: a map of what
+FORM = """<h1><img class="mark" src="{mark}" alt="">Analyze logs with Spotter</h1>
+<p>Point Spotter at a folder of Zeek <code>conn.log</code> files or Palo Alto traffic logs, or upload them. It spots
+outside addresses doing recon on your network, whether a person or an AI agent drives it, marks the ones paced like
+agentic pentest tools, and writes a report and an Explorer: a map of what
 each source swept and came back to, with a Timeline of its bursts and pauses.</p>
 {error}
 <section id="report-details" aria-labelledby="rd-title"><h2 id="rd-title">Report details <span class="hint">(optional)</span></h2>
@@ -74,7 +75,7 @@ use one.</div>
 <div class="hint">Up to {max_upload} in all. For more, use Folder on this computer, which reads the logs in place.</div>
 </form>
 <p class="hint">Formats are detected automatically. Folder selection is supported by Chrome and other current browsers.
-Files stay on this computer: an upload goes to this server only, and PentAIWatch makes no network connections.</p>
+Files stay on this computer: an upload goes to this server only, and Spotter makes no network connections.</p>
 {recent}
 {busy}"""
 
@@ -92,7 +93,7 @@ def show(req, error: str = ""):
         max_upload=html.escape(resources.fmt_size(app.max_upload)),
         recent=runs.recent_html(app), busy=busy_overlay())
     config = {"csrf": app.csrf, "native": folders.NATIVE_PICKER and not app.access_token}
-    req.send_page(200, page("PentAIWatch", body, [asset("busy.js"), asset("folder_picker.js"), asset("details.js"),
+    req.send_page(200, page("Spotter", body, [asset("busy.js"), asset("folder_picker.js"), asset("details.js"),
                                                   asset("folder_kind.js")], config))
 
 
