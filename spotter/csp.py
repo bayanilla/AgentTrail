@@ -2,8 +2,8 @@
 
 Both pages are opened straight from disk, and both are built from logs that an outsider's traffic
 helped to write. Everything they show is escaped; this is the second line behind that. A page may
-run only the scripts Spotter wrote into it, each named by its SHA-256 (the report has none, so
-nothing runs in it), and it may load nothing and contact nothing: no script, image, font, frame or
+run only the scripts Spotter wrote into it, each named by its SHA-256 (the report has one: the
+theme script, spotter/theme.py), and it may load nothing and contact nothing: no script, image, font, frame or
 request to anywhere else. Text that reached a page some other way can then neither run nor send
 anything out."""
 from __future__ import annotations

@@ -108,7 +108,7 @@ class Gate(Server):
         r = self.ask("GET", "/")
         policy = r.headers["content-security-policy"]
         scripts = re.findall(r"<script>(.*?)</script>", r.body, re.S)
-        self.assertEqual(len(scripts), 4)
+        self.assertEqual(len(scripts), 5)                     # the theme script and the page's 4
         for s in scripts:
             digest = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
             self.assertIn(f"'sha256-{digest}'", policy)

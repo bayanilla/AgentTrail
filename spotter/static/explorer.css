@@ -1,10 +1,6 @@
-/* Spotter Explorer. The look is VulnScope MAX's Graphite theme (vulnflow/static/explorer.css):
-   flat neutral panels, one teal accent, 4px corners, colour kept for what needs attention.
+/* Spotter Explorer. The look is VulnScope MAX's (vulnflow/static/explorer.css): flat panels, one accent,
+   colour kept for what needs attention. The colours come from the theme (spotter/theme.py).
    Only the rules this page uses are here, written as one set instead of a base plus theme overrides. */
-:root{--bg:#111214;--fg:#e6e6e3;--muted:#a0a19d;--line:#2b2d31;--panel:#17181b;--ctl:#1e2024;--ctl-line:#3a3c41;
---ctl-line-hi:#505358;--hover:#24262a;--seg:#2a2c30;--accent:#45b0c2;--sel:#16292e;--r:4px;
---t0:#c9a544;--l1:#d98845;--l2:#e5534b;--l3:#f0457a;--sweep:#8a8d91;--recon:#3fb8a9;--answered:#7c9fd4;--tried:#6f7276;
---mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
@@ -36,7 +32,7 @@ button .ico{vertical-align:-2px}
 #about{position:fixed;left:var(--about-left,18px);right:var(--about-right,18px);bottom:var(--about-bottom,64px);margin:0 auto;z-index:6;width:max-content;
 max-width:min(620px,calc(100vw - var(--about-left,18px) - var(--about-right,18px)));
 font-size:12.5px;line-height:1.45;color:var(--muted);background:var(--panel);border:1px solid var(--line);
-border-radius:var(--r);padding:7px 11px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+border-radius:var(--r);padding:7px 11px;box-shadow:0 4px 12px var(--shadow)}
 #about[hidden]{display:none}#about b{color:var(--fg);font-weight:600}
 #about:not([hidden])~#hint{opacity:0}
 
@@ -103,7 +99,7 @@ background:var(--bg);border-top:1px solid var(--line);padding:8px 18px;z-index:1
 #legend .sw,#legend .dm{vertical-align:-1px;margin-right:6px}
 #legend .cal{margin-left:auto}
 #tip{position:fixed;z-index:5;pointer-events:none;max-width:320px;background:var(--panel);border:1px solid var(--line);
-border-radius:var(--r);padding:8px 10px;font-size:12px;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+border-radius:var(--r);padding:8px 10px;font-size:12px;line-height:1.5;box-shadow:0 8px 30px var(--shadow)}
 #tip[hidden]{display:none}#tip b{font-family:var(--mono)}#tip .m{color:var(--muted)}
 #hint{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);color:var(--muted);font-size:13px;pointer-events:none;transition:opacity .6s}
 #hint.gone{opacity:0}
@@ -136,3 +132,6 @@ border-top-color:var(--accent);animation:vf-spin .9s linear infinite}
 #vf-loading.vf-error .vf-spin{display:none}#vf-loading.vf-error b{color:var(--l2)}
 @keyframes vf-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#vf-loading .vf-spin{animation:none;border-color:var(--accent)}}
+#controls .theme-pick{background:var(--ctl);border:1px solid var(--ctl-line);border-radius:var(--r);padding:0 0 0 10px}
+#controls .theme-pick select{border:0;border-left:1px solid var(--ctl-line);border-radius:0;padding:6px 8px;font-size:13px;height:100%}
+[data-theme="light"] .pill{color:#fff}
