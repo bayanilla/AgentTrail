@@ -67,10 +67,14 @@ def find_header(lines: list[str], fields: dict[str, list[str]]) -> tuple[str, in
     """(delimiter, line number counted from 0) of the header row among the first lines of a file,
     or None when no line is one."""
     for n, line in enumerate(lines[:HEADER_SCAN]):
-        if not line.strip():
+        if not line.strip() or "\x00" in line:      # Python 3.10's csv refuses NUL; no header has one
             continue
         for delim in DELIMITERS:
-            if delim in line and is_header(next(csv.reader([line.strip()], delimiter=delim), []), fields):
+            try:
+                row = next(csv.reader([line.strip()], delimiter=delim), [])
+            except csv.Error:
+                continue
+            if delim in line and is_header(row, fields):
                 return delim, n
     return None
 

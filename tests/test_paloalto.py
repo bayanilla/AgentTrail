@@ -613,3 +613,7 @@ class HeaderShapesTests(Base):
         self.assertEqual(detect(self.write("x.csv", header=[names.get(x, x) for x in h], delim=";",
                                            above=["title"])), "paloalto")
         self.assertIsNone(detect(self.write("notes.csv", header=["name", "value"], rows=[["a", "b"]])))
+        binary = self.path("capture.bin")
+        with open(binary, "wb") as fh:
+            fh.write(bytes(range(256)) * 4)      # NUL bytes: Python 3.10's csv module raises on them
+        self.assertIsNone(detect(binary))
