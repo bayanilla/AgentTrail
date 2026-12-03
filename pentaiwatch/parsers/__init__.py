@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import gzip
 
+from ..config import PA_FIELDS
 from . import paloalto, zeek
+from ._util import open_text
 
 FORMATS = {
     "zeek": zeek.parse,
@@ -12,13 +14,13 @@ FORMATS = {
 }
 
 
-def detect(path: str) -> str | None:
-    """Guess a file's format from its first few KB; None when it is neither Zeek nor Palo Alto."""
-    opener = gzip.open if path.lower().endswith(".gz") else open
+def detect(path: str, pa_fields: dict[str, list[str]] | None = None) -> str | None:
+    """Guess a file's format from its first few KB; None when it is neither Zeek nor Palo Alto.
+    ``pa_fields``: the Palo Alto column names in the settings (the defaults when None)."""
     try:
-        with opener(path, "rt", encoding="utf-8-sig", errors="replace") as fh:
+        with open_text(path) as fh:
             head = fh.read(16384)
-    except OSError:
+    except (OSError, EOFError, gzip.BadGzipFile):
         return None
     first = next((l for l in head.splitlines() if l.strip()), "")
     low = first.lower()
@@ -31,4 +33,6 @@ def detect(path: str) -> str | None:
         return "zeek"
     if ",TRAFFIC," in head or ",THREAT," in head or ("source address" in low and "destination address" in low):
         return "paloalto"
+    if paloalto.find_header(head.splitlines(), pa_fields or PA_FIELDS):
+        return "paloalto"             # a header row further down, other names, or other separators
     return None

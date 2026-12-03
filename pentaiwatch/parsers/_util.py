@@ -186,8 +186,19 @@ def open_gzip_binary(path: str):
     return io.BufferedReader(_CappedGzip(path, gz_limit(path)), buffer_size=1 << 16)
 
 
+def text_encoding(raw) -> str:
+    """The encoding of a text stream, from its first bytes: UTF-16 when it starts with a UTF-16
+    byte order mark (what Excel writes for "Unicode Text"), else UTF-8 (a UTF-8 mark is skipped)."""
+    head = raw.peek(4)[:4] if hasattr(raw, "peek") else b""
+    return "utf-16" if head[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+
+
 def open_text(path: str, newline: str | None = None):
-    """Open a plain or gzip-compressed text file (``.gz`` suffix) for streaming reads."""
-    if path.lower().endswith(".gz"):
-        return io.TextIOWrapper(open_gzip_binary(path), encoding="utf-8-sig", errors="replace", newline=newline)
-    return open(path, encoding="utf-8-sig", errors="replace", newline=newline)
+    """Open a plain or gzip-compressed text file (``.gz`` suffix) for streaming reads. UTF-8, with
+    or without a byte order mark, and UTF-16 with one are read."""
+    raw = open_gzip_binary(path) if path.lower().endswith(".gz") else open(path, "rb")
+    try:
+        return io.TextIOWrapper(raw, encoding=text_encoding(raw), errors="replace", newline=newline)
+    except Exception:
+        raw.close()
+        raise
