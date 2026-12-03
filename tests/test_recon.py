@@ -1,11 +1,12 @@
 """Recon, the starting phase: the opening moves the agentic tools' own source describes are listed in
 the Recon section, from either log, and never flag a source or change what else is found."""
+import csv
 import json
 import os
 import tempfile
 import unittest
 
-from pentaiwatch import config
+from pentaiwatch import config, report
 from pentaiwatch.errors import UserError
 from pentaiwatch.pipeline import run
 from tests import kit, sample
@@ -122,7 +123,8 @@ class Recon(unittest.TestCase):
                 self.assertFalse(got[QUICK]["internal"])
                 self.assertIn("## Recon: the starting phase", md)
                 self.assertLess(md.index("## Recon: the starting phase"), md.index("## Agentic activity"))
-                self.assertIn("| 198.51.100.150 | **Quick web and SSH check (Strix, Decepticon)**", md)
+                self.assertIn("| 198.51.100.150 | **Opened with a tool's starter port set** (Quick web and SSH check "
+                              "(Strix, Decepticon))", md)
                 cov = {c["detector"]: c for c in det["coverage"]}
                 self.assertEqual(cov["Recon: tools' starter port sets"]["techniques"], ["T1595.001", "AML.T0116"])
 
@@ -152,7 +154,7 @@ class Recon(unittest.TestCase):
         _, det, md = self.analyze(sample.sessions() + rows)
         [r] = [r for r in det["recon"] if r["source"] == sample.AGENT]
         self.assertEqual(r["also"], "finding")
-        self.assertIn("a finding below", md)
+        self.assertIn("also a finding", md)
 
     def test_web_recon_from_http_log(self):
         _, det, md = self.analyze(sample.sessions(), http_log=web_rows())
@@ -169,7 +171,7 @@ class Recon(unittest.TestCase):
         self.assertIn("Go-http-client is the default of ARTEX's enrichment probe", p["detail"])
         cov = {c["detector"]: c["status"] for c in det["coverage"]}
         self.assertEqual(cov["Recon: web recon files, path guessing and front-page probing"], "checked")
-        self.assertIn("**Path guessing**", md)
+        self.assertIn("**Guessed paths** (Path guessing)", md)
 
     def test_web_recon_without_http_log_or_with_the_check_off(self):
         _, det, _ = self.analyze(sample.sessions())
@@ -211,6 +213,36 @@ class Recon(unittest.TestCase):
                                  settings={"recon": {"srv_min_services": 4, "oob_names": {"interactsh (nuclei, Strix)": []}}})
         got = {r["source"]: [g["kind"] for g in r["signs"]] for r in det["recon"]}
         self.assertEqual(got, {FILES: ["srv_sweep"], CLIENT: ["srv_sweep"]})
+
+    def test_the_recon_report_files(self):
+        src = os.path.join(self.tmp.name, "files")
+        os.makedirs(src)
+        kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions() + recon_sessions())
+        kit.write_zeek_log(os.path.join(src, "dns.log"), "dns", kit.DNS_FIELDS, kit.DNS_TYPES,
+                           dns_rows() + [dns(T + 300, SERVER, "=cmd|x.oast.fun")])
+        _, paths = run([src], os.path.join(src, "out"))
+        self.assertTrue({"recon.md", "recon.html", "recon.csv"} <= set(paths))
+        with open(paths["recon.csv"], encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual([(r["address"], r["recon_seen"]) for r in rows],
+                         [(QUICK, "Opened with a tool's starter port set"),
+                          (DISCOVERY, "Opened with a tool's starter port set"), (FILES, "Asked for many SRV services"),
+                          (SERVER, "Called an out-of-band test service")])
+        self.assertEqual(rows[0]["hosts"], " ".join(sorted(sample.HOSTS[:3])))
+        self.assertEqual(rows[-1]["internal"], "yes")
+        self.assertTrue(rows[-1]["detail"].startswith("looked up or connected to"))
+        with open(paths["recon.md"], encoding="utf-8") as fh:
+            md = fh.read()
+        self.assertTrue(md.startswith("# PentAIWatch recon report"))
+        self.assertIn("| Recon: tools' starter port sets | Checked |", md)
+        self.assertNotIn("## Agentic activity", md)
+        with open(paths["recon.html"], encoding="utf-8") as fh:
+            self.assertIn("<title>PentAIWatch recon report</title>", fh.read())
+
+    def test_a_recon_csv_cell_cannot_be_a_formula(self):
+        self.assertEqual(report._csv_cell("=cmd|x"), "'=cmd|x")
+        self.assertEqual(report._csv_cell("-1"), "'-1")
+        self.assertEqual(report._csv_cell("10.0.0.1"), "10.0.0.1")
 
     def test_bad_settings_are_refused(self):
         for bad in ({"opener_seconds": 0}, {"max_extra_ports": -1}, {"starter_sets": {"x": [80]}},

@@ -105,7 +105,9 @@ def get(req, run_id: str, rest: str):
     target = os.path.realpath(os.path.join(out, rest))
     if not (target.startswith(out + os.sep) and os.path.isfile(target)):
         return req.send_text(404, "Not found")
-    req.send_file(target, RUN_FILES_POLICY)
+    # a CSV is a download: a browser would only show it as text
+    req.send_file(target, RUN_FILES_POLICY, {"Content-Disposition": f'attachment; filename="{os.path.basename(target)}"'}
+                  if target.lower().endswith(".csv") else None)
 
 
 def index(req, run_id: str):
@@ -188,12 +190,29 @@ def _done(app, run_id: str, status: dict, where: str, heading: str) -> str:
                             else f"{_plural(int(f.get('hosts') or 0), 'host')} hit")
                          + (f" · {' · '.join(extras)}" if extras else "") + "</li>")
         lines.append('<ul class="flagged">' + "".join(items) + "</ul>")
+    recon = [r for r in summary.get("recon") or [] if isinstance(r, dict)]
+    if recon:
+        total = int(summary.get("recon_total") or len(recon))
+        also = {"finding": "also flagged", "lead": "also a lead", "published address": "published attacker address"}
+        items = [f'<li><code>{html.escape(str(r.get("source") or ""))}</code> '
+                 f'<span class="recon">{"Internal host" if r.get("internal") else "Recon"}</span>: '
+                 f'{html.escape(", ".join(str(x) for x in r.get("signs") or []))}, '
+                 f'{_plural(int(r.get("hosts") or 0), "host")}'
+                 + (f' · {also[r["also"]]}' if r.get("also") in also else "") + "</li>" for r in recon]
+        more = f"<li>and {total - len(recon):,} more in the recon report</li>" if total > len(recon) else ""
+        lines.append(f"<h2>Recon seen: the starting phase</h2><p class=\"hint\">{total:,} address{'' if total == 1 else 'es'} made the "
+                     "opening moves the agentic pentest tools' own source describes. This is recon, not an attack, "
+                     "and flags nothing on its own.</p>" + '<ul class="flagged">' + "".join(items) + more + "</ul>")
     opens = [f'<a href="{n}" target="_blank" rel="noopener">{t}</a>'
-             for t, n in (("Open the report", "report.html"), ("Open the Explorer", "explorer.html")) if have(n)]
+             for t, n in (("Open the report", "report.html"), ("Open the Explorer", "explorer.html"),
+                          ("Open the recon report", "recon.html")) if have(n)]
     if opens:
         lines.append('<p class="open">' + " · ".join(opens) + "</p>")
     files = [f'<li><a href="{n}" target="_blank" rel="noopener">{t}</a></li>'
-             for t, n in (("Report (Markdown)", "report.md"), ("Full results (JSON)", "results.json")) if have(n)]
+             for t, n in (("Report (Markdown)", "report.md"), ("Full results (JSON)", "results.json"),
+                          ("Recon report (Markdown)", "recon.md")) if have(n)]
+    files += [f'<li><a href="{n}" download>{t}</a></li>' for t, n in (("Recon report (CSV, for a spreadsheet)", "recon.csv"),)
+              if have(n)]
     if files:
         lines.append("<ul>" + "".join(files) + "</ul>")
     warnings = int(summary.get("warnings") or 0)

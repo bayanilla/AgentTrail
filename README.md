@@ -42,6 +42,8 @@ The output folder gets:
 | `explorer.html` | The [Explorer](#explorer): the same run as a map, one self-contained page. |
 | `report.md` | The same report as Markdown. |
 | `results.json` | Everything the report shows, as data. |
+| `recon.html`, `recon.md` | The [recon report](#recon-the-starting-phase): the starting phase alone, to hand on. |
+| `recon.csv` | The same, one row per recon sign, for a spreadsheet. |
 
 Give the run a name and a few lines about it with `--name "DMZ sweep review" --description
 "Case 42, asked by the SOC"`: they are shown at the top of the report and in the Explorer, and kept
@@ -458,6 +460,12 @@ Recon is seen, not an attack: a person typing the same nmap command looks the sa
 never flags a source and never turns a lead into a flag. The section says when the same address is
 also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
 `starter_sets` takes your own sets (a name and its ports; an empty list drops a set).
+
+The Recon section is in the report, and a run's page on the upload page lists the addresses under
+*Recon seen*. The **recon report** is the starting phase on its own, to hand to someone:
+`recon.html` (open it, print it or save it as PDF from the browser), `recon.md`, and `recon.csv`
+(one row per sign: address, what was seen, hosts, counts, times; a cell that a spreadsheet would run
+as a formula starts with `'`). The run's page links all three, and the CSV downloads.
 
 ### MITRE ATT&CK and ATLAS labels
 

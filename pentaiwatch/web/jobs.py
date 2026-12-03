@@ -20,6 +20,7 @@ import traceback
 from datetime import datetime, timezone
 
 from .. import pipeline, resources
+from ..recon import SIGN_TEXT
 from ..errors import UserError
 
 STATUS = "STATUS.json"
@@ -51,10 +52,20 @@ def read_status(root: str) -> dict | None:
     return status if isinstance(status, dict) and isinstance(status.get("state"), str) else None
 
 
+RECON_LISTED = 20                 # recon addresses named on a run's page; the recon report has them all
+
+
 def summary(res: dict) -> dict:
     """What a finished run's page shows without opening its results.json."""
     timelines = set((res.get("explorer") or {}).get("timelines") or [])
+    det = res["detection"]
     return {"sessions": res["sessions"], "warnings": len(res["warnings"]),
+            # the starting phase (recon seen, never a flag), the first RECON_LISTED of them
+            "recon": [{"source": r["source"], "internal": r["internal"], "also": r.get("also") or "",
+                       "signs": [g["label"] if g["kind"] == "starter_ports" else SIGN_TEXT.get(g["kind"], g["label"])
+                                 for g in r["signs"]], "hosts": max(g["hosts_total"] for g in r["signs"])}
+                      for r in (det.get("recon") or [])[:RECON_LISTED]],
+            "recon_total": det.get("recon_total") or 0,
             "flagged": [{"source": f["source"], "level": f["level"], "label": f["label"],
                          "hosts": len(f["hosts_hit"]), "timeline": f["source"] in timelines,
                          "known": bool(f.get("known")), "parallel": bool(f.get("parallel"))}
