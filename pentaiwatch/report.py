@@ -144,8 +144,11 @@ SIGN_NAMES = {"starter_ports": "Opened with a tool's starter port set", "front_p
 RECON_ALSO = {"finding": "also a finding", "lead": "also a lead", "published address": "a published attacker address"}
 
 
-def _recon_lines(items: list[dict], total: int) -> list[str]:
-    """The starting phase: addresses and the recon signs they showed (recon seen, never a flag)."""
+def _recon_lines(items: list[dict], total: int, res: dict | None = None) -> list[str]:
+    """The starting phase: addresses and the recon signs they showed (recon seen, never a flag).
+    ``res``, when given, links each address the Explorer draws to it on the map."""
+    ex = (res or {}).get("explorer") or {}
+    on_map = set(ex.get("recon") or []) if ex.get("sources_drawn") else set()
     if not items:
         return []
     outside = sum(1 for r in items if not r["internal"])
@@ -159,6 +162,8 @@ def _recon_lines(items: list[dict], total: int) -> list[str]:
     for r in items:
         where = (f"{r['source']} (internal host{', ' + _cell(r['network']) if r.get('network') else ''})"
                  if r["internal"] else r["source"])
+        if r["source"] in on_map:
+            where += f" ([on the map]({ex['file']}#source={r['source']}))"
         signs, hosts = [], []
         for g in r["signs"]:
             more = f" and {g['hosts_total'] - len(g['hosts']):,} more" if g["hosts_total"] > len(g["hosts"]) else ""
@@ -748,7 +753,7 @@ def markdown(res: dict) -> str:
                   "known_scanners.csv. The ranges are listed under Settings used.", ""]
     lines += _outbound_lines(det.get("outbound_contacts") or [], det.get("c2_hints") or [],
                              det.get("callbacks") or [], det.get("callbacks_total") or 0)
-    lines += _recon_lines(det.get("recon") or [], det.get("recon_total") or 0)
+    lines += _recon_lines(det.get("recon") or [], det.get("recon_total") or 0, res)
     lines += ["## Agentic activity", ""]
     # the Explorer page written next to the report, if any: {"file", "sources_drawn", "findings_drawn",
     # "timelines": the sources whose Timeline is in the page}
@@ -1058,7 +1063,7 @@ def recon_markdown(res: dict) -> str:
              f" between {_when(det['lookback_start'] or '')} and {_when(det['lookback_end'] or '')}. All times are UTC. "
              "The full report has everything else the run found.", ""]
     if items:
-        lines += _recon_lines(items, det.get("recon_total") or 0)
+        lines += _recon_lines(items, det.get("recon_total") or 0, res)
     else:
         lines += ["## Recon: the starting phase", "", "No address made the opening moves the checks below look for.", ""]
     lines += ["## What each sign means", "",

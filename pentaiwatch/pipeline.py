@@ -194,7 +194,9 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
                 "explorer": {"file": explore.FILENAME, "sources_drawn": len(scene["sources"]),
                              "findings_drawn": sum(1 for s in scene["sources"] if s["flagged"]),
                              # the sources whose sessions the page can replay on its Timeline
-                             "timelines": list(scene["timelines"])},
+                             "timelines": list(scene["timelines"]),
+                             # the recon addresses drawn (all outside ones up to explore.MAX_RECON_SOURCES)
+                             "recon": [s["ip"] for s in scene["sources"] if s.get("recon")]},
             }
             paths = write_all(res, outdir)
             paths[explore.FILENAME] = explore.write(scene, res, outdir)

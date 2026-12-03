@@ -24,11 +24,16 @@ const css = name => getComputedStyle(document.documentElement).getPropertyValue(
 const BG_IN = '#1b1c20', BG_OUT = css('--bg') || '#111214', LABEL_HALO = 'rgba(3,6,12,.85)';
 const MONO = 'ui-monospace,Menlo,monospace', SANS = 'system-ui,-apple-system,Segoe UI,sans-serif';
 const COL = {t0: css('--t0'), l1: css('--l1'), l2: css('--l2'), l3: css('--l3'), sweep: css('--sweep'),
-  answered: css('--answered'), tried: css('--tried'), accent: css('--accent'),
+  answered: css('--answered'), tried: css('--tried'), accent: css('--accent'), recon: css('--recon') || '#3fb8a9',
   name: '#dcdcd8', dim: '#8e8f8b', subnet: '#b4b5b1', ring: '#777a80', bright: '#f0f0ee'};
 // a flagged source's tier or level, as a colour key, a short tag and its name
-const levelKey = d => !d.flagged ? 'sweep' : ['t0', 'l1', 'l2', 'l3'][Math.max(0, Math.min(3, d.level || 0))];
-const levelTag = d => !d.flagged ? 'Not flagged' : d.level ? 'Level ' + d.level : 'Tier 0';
+// (an address drawn only for its recon has its own colour: it did not sweep enough to be scored)
+const levelKey = d => d.recon_only ? 'recon' : !d.flagged ? 'sweep' : ['t0', 'l1', 'l2', 'l3'][Math.max(0, Math.min(3, d.level || 0))];
+const levelTag = d => d.recon_only ? 'Recon seen' : !d.flagged ? 'Not flagged' : d.level ? 'Level ' + d.level : 'Tier 0';
+// recon signs (recon.py): what the tools do first. Seen, never a flag.
+const SIGN_NAME = {starter_ports: 'Starter port set', front_pages: 'Front-page probing', recon_files: 'Recon files',
+  content_discovery: 'Path guessing', srv_sweep: 'SRV sweep', oob_callback: 'Out-of-band test service'};
+const hasRecon = d => !!(d.recon && d.recon.length);
 // the pause band of the timing signal in this run, as in "20 to 35 second"
 const TIMING = D.timing || {};
 const BAND = `${TIMING.pause_min_seconds == null ? 20 : TIMING.pause_min_seconds} to ${TIMING.pause_max_seconds == null ? 35 : TIMING.pause_max_seconds} second`;
@@ -75,7 +80,8 @@ const hostNodes = HOSTS.map((d, i) => Object.assign(body('host', i, d, hostR(d),
 const srcR = d => d.flagged ? 14 : 8 + Math.min(4, Math.log2(1 + d.hosts_probed) * 0.5);
 const minPx = n => n.kind === 'src' ? (n.d.flagged ? 6 : 4) : 1.6;
 const srcNodes = SOURCES.map((d, i) => Object.assign(body('src', i, d, srcR(d), COL[levelKey(d)]),
-  {nets: [], narrow: [], answered: [], tried: new Set(d.tried || []), narrowSet: new Set(), labelled: false,
+  {nets: [], narrow: [], answered: [], tried: new Set((d.tried || []).concat(d.recon_hosts || [])), narrowSet: new Set(), labelled: false,
+    reconHosts: (d.recon_hosts || []).filter(hi => !(d.tried || []).includes(hi) || d.recon_only),
     hash: hash01(d.ip), stagger: (i % 3) * 26, ax: 0, ay: 0, fx: 0, fy: 0}));
 const nodes = hostNodes.concat(srcNodes);
 const hostByIp = new Map(hostNodes.map(n => [n.id, n]));
@@ -93,6 +99,7 @@ srcNodes.forEach(s => {
   s.narrow.forEach(b => { s.narrowSet.add(b.h); b.h.by.push(s); });
   s.answered = (s.d.answered || []).map(([hi, n]) => ({h: hostNodes[hi], n})).filter(b => b.h && !s.narrowSet.has(b.h));
   s.tried.forEach(hi => { if (hostNodes[hi]) hostNodes[hi].srcs.push(s); });
+  s.recon = s.reconHosts.map(hi => hostNodes[hi]).filter(h => h && !s.narrowSet.has(h));
 });
 // a host a source narrowed onto takes the colour of the most serious such source (sources come most serious first)
 hostNodes.forEach(h => { if (h.by.length) h.color = h.by[0].color; });
@@ -102,8 +109,9 @@ const fewNarrowed = narrowedHosts.length <= 14;
 // names next to the sources: the flagged ones (up to ten); of those that only swept, all when there are
 // at most six and otherwise the three biggest sweeps. The rest show their name under the pointer and in the list.
 {
-  const flagged = srcNodes.filter(s => s.d.flagged).length, swept = srcNodes.length - flagged;
-  srcNodes.forEach((s, i) => { s.labelled = s.d.flagged ? i < 10 : i - flagged < (swept <= 6 ? 6 : 3); });
+  const flagged = srcNodes.filter(s => s.d.flagged).length, recon = srcNodes.filter(s => s.d.recon_only).length;
+  const swept = srcNodes.length - flagged - recon;
+  srcNodes.forEach((s, i) => { s.labelled = s.d.flagged ? i < 10 : s.d.recon_only ? recon <= 6 || i - flagged - swept < 3 : i - flagged < (swept <= 6 ? 6 : 3); });
 }
 
 // ---------------------------------------------------------------- layout
@@ -285,6 +293,11 @@ function eachBeam(cb) {
       n.narrowed++; if (sel) n.selNarrowed++;
     });
     s.answered.forEach(b => { if (mine || aHost === b.h) cb(s, b.h.x, b.h.y, b.h.z, 0.8, 0.3, false, 0); });
+    // recon: a thin dashed beam to each host its recon touched; always for an address that only did recon
+    s.recon.forEach(b => {
+      if (b.a < 0.02 || !(mine || aHost === b || (!A && s.d.recon_only))) return;
+      cb(s, b.x, b.y, b.z, 0.9, s.a * (A ? 0.7 : 0.25), true, 0);
+    });
   });
   beamCount = n;
 }
@@ -524,9 +537,11 @@ function hostLabels(on, taken) {
   });
   return names.concat(marks.map(m => m.box));
 }
-const nFlagged = srcNodes.filter(n => n.d.flagged).length, nSwept = srcNodes.length - nFlagged;
-const ARC_TITLE = 'INTERNET · ' + [nFlagged ? `${nFlagged} FLAGGED SOURCE${nFlagged === 1 ? '' : 'S'}` : '', nSwept ? `${nSwept} ${OTHER_PACE ? 'NOT FLAGGED' : 'SWEPT ONLY'}` : ''].filter(Boolean).join(' · ');
-const notDrawn = Math.max(0, (CNT.sweeping || 0) - srcNodes.length), quiet = Math.max(0, (CNT.outside_sources || 0) - (CNT.sweeping || 0));
+const nFlagged = srcNodes.filter(n => n.d.flagged).length, nRecon = srcNodes.filter(n => n.d.recon_only).length;
+const nSwept = srcNodes.length - nFlagged - nRecon;
+const ARC_TITLE = 'INTERNET · ' + [nFlagged ? `${nFlagged} FLAGGED SOURCE${nFlagged === 1 ? '' : 'S'}` : '', nSwept ? `${nSwept} ${OTHER_PACE ? 'NOT FLAGGED' : 'SWEPT ONLY'}` : '',
+  nRecon ? `${nRecon} RECON ONLY` : ''].filter(Boolean).join(' · ');
+const notDrawn = Math.max(0, (CNT.sweeping || 0) - nFlagged - nSwept), quiet = Math.max(0, (CNT.outside_sources || 0) - (CNT.sweeping || 0) - nRecon);
 const ARC_SUB = [notDrawn ? `${fmt(notDrawn)} MORE SWEEPING SOURCE${notDrawn === 1 ? '' : 'S'} NOT DRAWN` : '',
   quiet ? `${fmt(quiet)} OTHER OUTSIDE SOURCE${quiet === 1 ? '' : 'S'} DID NOT SWEEP` : ''].filter(Boolean).join(' · ');
 function arcTitle() {
@@ -753,6 +768,7 @@ function subnetTip(c, x, y) {
     '<br>Click to zoom in</span>', x, y);
 }
 function sweepLine(d) {
+  if (d.recon_only) return d.services_probed ? `${plural(d.services_probed, 'service')} tried on ${plural(d.hosts_probed, 'host')}, ${fmt(d.services_answered)} answered` : 'no session to your hosts in the connection logs';
   return `${plural(d.services_probed, 'service')} tried on ${plural(d.hosts_probed, 'host')} and ${plural(d.ports_probed, 'port')}; ` +
     `${pct(d.failed_share)} failed, ${fmt(d.services_answered)} answered`;
 }
@@ -764,6 +780,7 @@ function tip(n, x, y) {
     h = `<b>${esc(d.ip)}</b> <span class="m">outside source</span><br><span style="color:${n.color}">${esc(d.flagged ? levelTag(d) + ': ' + d.label : d.label)}</span>` +
       `<br><span class="m">${sweepLine(d)}</span>` +
       (d.flagged ? `<br>Kept coming back to ${plural(d.services_total, 'service')} on ${plural(d.hosts_hit, 'host')}` : '') +
+      (hasRecon(d) ? `<br><span style="color:${COL.recon}">Recon seen: ${esc(d.recon.map(r => SIGN_NAME[r.kind] || r.text).join(', '))}</span>` : '') +
       (state.sel === n ? '' : '<br><span class="m">Click for its evidence</span>');
   } else {
     const d = n.d, s = n.cluster.s;
@@ -820,35 +837,52 @@ function overview() {
   fitOverview(); renderList(); updateAbout();
   if (!state.motion) snap();
 }
-const mark = n => n.kind === 'src' ? `<span class="dm ${n.d.flagged ? 'c-' + levelKey(n.d) : 'hollow'}"></span>`
+const mark = n => n.kind === 'src' ? `<span class="dm ${n.d.flagged ? 'c-' + levelKey(n.d) : n.d.recon_only ? 'hollow recon' : 'hollow'}"></span>`
   : `<span class="sw ${n.by.length ? 'c-' + levelKey(n.by[0].d) : 'c-' + n.d.state}"></span>`;
 const openGroups = new Set(narrowedHosts.length <= 12 ? clusters.map(c => c.i) : []);
 function matches(n, q) {
   if (!q) return true;
   if (n.id.toLowerCase().includes(q)) return true;
   if (n.kind === 'src') return n.d.label.toLowerCase().includes(q) || levelTag(n.d).toLowerCase().includes(q) ||
+    (hasRecon(n.d) && ('recon'.includes(q) || n.d.recon.some(r => (SIGN_NAME[r.kind] || '').toLowerCase().includes(q) || (r.label || '').toLowerCase().includes(q)))) ||
     n.narrow.some(b => b.h.id.includes(q) || b.services.some(v => String(v.port) === q || portText(v.port, v.proto) === q));
   const s = n.cluster.s;
   return s.id.includes(q) || (s.name || '').toLowerCase().includes(q) || n.ports.some(p => p === q || p.split('/')[0] === q);
 }
 function srcRow(n) {
-  const d = n.d, note = d.flagged ? `${levelTag(d)} · ${plural(d.services_total, 'service')}` : plural(d.hosts_probed, 'host');
+  const d = n.d, note = d.recon_only ? d.recon.map(r => SIGN_NAME[r.kind] || r.kind).join(', ')
+    : d.flagged ? `${levelTag(d)} · ${plural(d.services_total, 'service')}` : plural(d.hosts_probed, 'host');
   return `<div class="hrow${state.sel === n ? ' on' : ''}" role="listitem" tabindex="0" data-src="${n.i}">${mark(n)}<span class="nm">${esc(d.ip)}</span><span class="ip">${esc(note)}</span></div>`;
 }
 function hostRow(n) {
   const note = n.by.length ? n.ports.slice(0, 2).join(', ') + (n.ports.length > 2 ? ` +${n.ports.length - 2}` : '') : n.d.state === 'answered' ? 'answered' : 'no answer';
   return `<div class="hrow${state.sel === n ? ' on' : ''}" role="listitem" tabindex="0" data-host="${n.i}">${mark(n)}<span class="nm">${esc(n.id)}</span><span class="ip">${esc(note)}</span></div>`;
 }
+function reconRow(n) {
+  const signs = n.d.recon.map(r => SIGN_NAME[r.kind] || r.kind).join(', ');
+  return `<div class="hrow rc${state.sel === n ? ' on' : ''}" role="listitem" tabindex="0" data-src="${n.i}" title="${esc(signs)}"><span class="dm ${n.d.flagged ? 'c-' + levelKey(n.d) : 'hollow recon'}"></span>` +
+    `<span class="nm">${esc(n.d.ip)}</span><span class="ip">${esc(signs)}</span></div>`;
+}
 const LIST_MAX = 200;   // rows of search results shown per section
 function renderList() {
   const q = $('search').value.trim().toLowerCase();
-  const flagged = srcNodes.filter(n => n.d.flagged && matches(n, q)), swept = srcNodes.filter(n => !n.d.flagged && matches(n, q));
+  const flagged = srcNodes.filter(n => n.d.flagged && matches(n, q)), swept = srcNodes.filter(n => !n.d.flagged && !n.d.recon_only && matches(n, q));
+  const reconRows = srcNodes.filter(n => hasRecon(n.d) && matches(n, q));
   let h = `<div class="lhead">Flagged sources <span>${fmt(q ? flagged.length : CNT.flagged)}</span></div>`;
   h += flagged.length ? flagged.map(srcRow).join('') : `<div class="lnote">${q ? 'None match.' : 'No source is flagged.'}</div>`;
   if (!q && CNT.flagged > nFlagged) h += `<div class="lnote">${fmt(CNT.flagged - nFlagged)} more are in the report.</div>`;
   if (swept.length || (!q && nSwept)) {
     h += `<div class="lhead">${UNFLAGGED} <span>${fmt(q ? swept.length : Math.max(0, (CNT.sweeping || 0) - (CNT.flagged || 0)))}</span></div>` + swept.map(srcRow).join('');
     if (!q && notDrawn) h += `<div class="lnote">${OTHER_PACE ? `${fmt(nSwept)} are drawn: those that narrowed, then the largest sweeps.` : `The ${fmt(nSwept)} largest sweeps are drawn.`}</div>`;
+  }
+  // every drawn address that showed recon, whether or not it also swept (flagged ones keep their colour)
+  if (reconRows.length || (!q && CNT.recon)) {
+    h += `<div class="lhead">Recon seen <span>${fmt(q ? reconRows.length : CNT.recon)}</span></div>` + reconRows.map(reconRow).join('');
+    const more = (CNT.recon || 0) - (CNT.recon_drawn || 0);
+    if (!q && more > 0) h += `<div class="lnote">${plural(more, 'more address', 'more addresses')} in the report's Recon section.</div>`;
+    if (!q && CNT.recon_inside) h += `<div class="lnote">${plural(CNT.recon_inside, 'host')} of yours showed recon from inside; see the report.</div>`;
+  } else if (!q && CNT.recon_inside) {
+    h += `<div class="lhead">Recon seen <span>0</span></div><div class="lnote">${plural(CNT.recon_inside, 'host')} of yours showed recon from inside; see the report.</div>`;
   }
   if (q) {
     const found = hostNodes.filter(n => matches(n, q)).sort((a, b) => STATE_RANK[a.d.state] - STATE_RANK[b.d.state] || (a.id < b.id ? -1 : 1));
@@ -912,7 +946,43 @@ function whyNot(d) {
   return `It swept and then kept coming back to ${plural(p.services_total || 0, 'service')} that answered, but not at an agent's pace: ${rhythm}. ` +
     `${asked} This looks like a scanner following up on what it found, or a person at work.`;
 }
+// the recon signs an address showed (recon.py), each with the hosts it touched: those drawn open on a click
+function reconSection(d) {
+  if (!hasRecon(d)) return '';
+  let h = '<h3>Recon seen</h3>';
+  d.recon.forEach(r => {
+    const hosts = (r.hosts || []).map(ip => { const hn = hostByIp.get(ip);
+      return hn ? `<a class="hl" tabindex="0" data-host="${hn.i}">${esc(ip)}</a>` : esc(ip); }).join(', ');
+    const more = (r.hosts_total || 0) - (r.hosts || []).length;
+    h += `<div class="row recon"><span class="sw c-recon"></span><span class="who">${esc(SIGN_NAME[r.kind] || r.text)}</span>` +
+      `<span class="n">${plural(r.hosts_total || 0, 'host')}</span>` +
+      `<span class="sub">${r.label ? esc(r.label) + ': ' : ''}${esc(r.detail)}</span>` +
+      (hosts ? `<span class="sub">On ${hosts}${more > 0 ? ` and ${fmt(more)} more` : ''}</span>` : '') +
+      `<span class="sub">${when(r.first)} to ${r.first && r.last && r.first.slice(0, 10) === r.last.slice(0, 10) ? clock(r.last) : when(r.last)}</span></div>`;
+  });
+  return h + '<p class="m">Recon is the opening move the agentic pentest tools make. It is seen, not scored: it never flags an address on its own.</p>';
+}
+function reconPanel(n) {
+  const d = n.d;
+  let h = `<h2>${esc(d.ip)}</h2><div class="ipline">Outside address · seen in ${esc(listAnd((d.log_sources || []).map(s => LOG_TEXT[s] || s)) || 'the web or DNS logs')}</div>` +
+    `<div class="verdict"><span class="pill c-recon">Recon seen</span><span>${esc(d.label)}</span></div>` +
+    '<div class="stats">' + stat(fmt(d.recon.length), `kind${d.recon.length === 1 ? '' : 's'} of recon`) +
+    stat(fmt(Math.max(...d.recon.map(r => r.hosts_total || 0))), 'hosts it touched') +
+    stat(fmt(d.services_probed), 'services tried') + stat(fmt(d.services_answered), 'answered') + '</div>';
+  h += reconSection(d);
+  const nets = [...n.nets].sort((a, b) => b.hosts - a.hosts || a.c.i - b.c.i);
+  if (nets.length) {
+    h += `<h3>Its sessions to your hosts</h3><p>${sweepLine(d)}, over the whole run.</p>`;
+    h += nets.slice(0, 12).map(b => `<div class="row go" tabindex="0" data-zoom="${b.c.i}"><span class="sw c-tried"></span>` +
+      `<span class="who">${esc(b.c.s.id)}</span><span class="n">${plural(b.hosts, 'host')}</span>` +
+      `<span class="sub">${b.c.s.name ? esc(b.c.s.name) + ' · ' : ''}${plural(b.services, 'service')} tried, ${fmt(b.answered)} answered</span></div>`).join('');
+  }
+  h += `<h3>Why it is not flagged</h3><p>It did not sweep enough hosts or ports for the probing signal to score it, so the rest of the checks never ran on it. Watch it: these tools go on to sweep and then narrow.</p>`;
+  if (d.sessions) h += `<h3>Campaign</h3><p>${span(d.campaign_hours || 0)}, ${when(d.first_seen)} to ${when(d.last_seen)}, ${plural(d.sessions, 'session')}.</p>`;
+  return h + '<div class="note">From log metadata only. A lead to check, not proof of an attack.</div>';
+}
 function sourcePanel(n) {
+  if (n.d.recon_only) return reconPanel(n);
   const d = n.d, f = d.flagged;
   let h = `<h2>${esc(d.ip)}</h2><div class="ipline">Outside source · seen in ${esc(listAnd((d.log_sources || []).map(s => LOG_TEXT[s] || s)) || 'the logs')}</div>` +
     `<div class="verdict"><span class="pill ${f ? 'c-' + levelKey(d) : 'c-none'}">${esc(levelTag(d))}</span><span>${esc(d.label)}</span></div>` +
@@ -941,6 +1011,7 @@ function sourcePanel(n) {
   } else {
     h += `<h3>Why it is not flagged</h3><p>${whyNot(d)}</p>`;
   }
+  h += reconSection(d);
   h += `<h3>Campaign</h3><p>${span(d.campaign_hours || 0)}, ${when(d.first_seen)} to ${when(d.last_seen)}, ${plural(d.sessions, 'session')}.</p>`;
   if (f && d.start_times) h += `<p>Start times resolved by ${Object.entries(d.start_times).map(([k, v]) => `${esc(START_TEXT[k] || k)} (${plural(v, 'session')})`).join('; ')}.</p>`;
   (d.notes || []).forEach(t => { h += `<p>${esc(t)}</p>`; });
@@ -953,8 +1024,11 @@ function hostPanel(n) {
     stat(fmt(d.services), 'services tried on it') + stat(fmt(d.answered), 'of them answered') + '</div>';
   h += '<h3>Sources</h3>' + n.srcs.map(sn => {
     const b = sn.narrow.find(o => o.h === n), a = (sn.d.answered || []).find(o => o[0] === n.i);
-    const what = b ? 'Kept coming back to ' + b.services.map(v => `${esc(portText(v.port, v.proto))} (${plural(v.sessions, 'session')})`).join(', ')
-      : a ? `${plural(a[1], 'service')} answered its sweep; it did not keep coming back` : 'Tried it, no answer';
+    const rc = (sn.d.recon || []).filter(r => (r.hosts || []).includes(n.id)).map(r => SIGN_NAME[r.kind] || r.kind);
+    const what = (b ? 'Kept coming back to ' + b.services.map(v => `${esc(portText(v.port, v.proto))} (${plural(v.sessions, 'session')})`).join(', ')
+      : a ? `${plural(a[1], 'service')} answered its ${sn.d.recon_only ? 'sessions' : 'sweep'}${sn.d.recon_only ? '' : '; it did not keep coming back'}`
+      : sn.d.recon_only ? (sn.d.tried || []).includes(n.i) ? 'Tried it, no answer' : 'No session in the connection logs' : 'Tried it, no answer') +
+      (rc.length ? `<br><span style="color:${COL.recon}">Recon: ${esc(rc.join(', '))}</span>` : '');
     return `<div class="row go" tabindex="0" data-src="${sn.i}">${mark(sn)}<span class="who">${esc(sn.id)}</span><span class="n">${esc(levelTag(sn.d))}</span><span class="sub">${what}</span></div>`;
   }).join('');
   if (d.sources > n.srcs.length) h += `<p>${plural(d.sources - n.srcs.length, 'more source')} not drawn.</p>`;
@@ -998,7 +1072,8 @@ let aboutTimer = 0, aboutShown = '';
 const ABOUT = {
   '3d': 'Each ring is a subnet and each dot a host that an outside source tried. The sources sit on the arc above: <b>dashed beams</b> are a source\'s sweep, <b>solid beams</b> go down to the services it kept coming back to, and those hosts stand tallest. Click a source for its evidence.',
   flat: 'Each ring is a subnet and each dot a host that an outside source tried; the diamonds above are the sources. <b>Dashed lines</b> are a source\'s sweep, <b>solid lines</b> go to the services it kept coming back to. Click a source for its evidence.',
-  src: n => `<b>${esc(n.id)}</b> and what it did: its sweep (dashed), the hosts it tried (lit) and the services it kept coming back to (solid). Esc or ← All sources goes back.`,
+  src: n => n.d.recon_only ? `<b>${esc(n.id)}</b> showed recon only: the hosts its recon touched are lit, with a thin dashed beam to each. Esc or ← All sources goes back.`
+    : `<b>${esc(n.id)}</b> and what it did: its sweep (dashed), the hosts it tried (lit) and the services it kept coming back to (solid). Esc or ← All sources goes back.`,
   host: n => `<b>${esc(n.id)}</b> and every drawn source that tried it; a solid beam is a source that kept coming back. Esc or ← All sources goes back.`,
 };
 function aboutKey() { return state.sel ? state.sel.kind + ':' + state.sel.id : R3 ? '3d' : 'flat'; }
@@ -1053,6 +1128,7 @@ if (!state.motion) $('btn-motion').setAttribute('aria-pressed', 'false');
   const names = {t0: 'tier 0', l1: 'level 1', l2: 'level 2', l3: 'level 3'}, first = keys[0] || 't0';
   $('legend').innerHTML = keys.map(k => `<span><span class="dm c-${k}"></span>Flagged source, ${names[k]}</span>`).join('') +
     (nSwept ? `<span><span class="dm hollow"></span>${UNFLAGGED}</span>` : '') +
+    (nRecon ? '<span><span class="dm hollow recon"></span>Recon seen, no sweep scored</span>' : '') +
     `<span><i style="background:repeating-linear-gradient(90deg,${COL.sweep} 0 5px,transparent 5px 9px)"></i>Sweep</span>` +
     (keys.length ? `<span><i style="background:${COL[first]}"></i>Service it kept coming back to</span>` : '') +
     (keys.length ? `<span><span class="sw c-${first}"></span>Host narrowed onto</span>` : '') +
@@ -1062,6 +1138,7 @@ if (!state.motion) $('btn-motion').setAttribute('aria-pressed', 'false');
 {
   const w = D.window || [], bits = [`${fmt(CNT.flagged)} flagged`, `${fmt(Math.max(0, (CNT.sweeping || 0) - (CNT.flagged || 0)))} ${OTHER_PACE ? 'not flagged' : 'swept only'}`,
     `${fmt(CNT.inbound_sessions)} inbound sessions from ${plural(CNT.outside_sources || 0, 'outside source')}`];
+  if (CNT.recon) bits.splice(2, 0, `${fmt(CNT.recon)} with recon seen`);
   if (w[0]) bits.push(`${when(w[0]).slice(0, 16)} → ${when(w[1])}`);
   $('subtitle').textContent = bits.join(' · ');
   const rep = D.report || {}, el = $('report-name');

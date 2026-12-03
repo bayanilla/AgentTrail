@@ -6,7 +6,7 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import config, report
+from pentaiwatch import config, explore, report
 from pentaiwatch.errors import UserError
 from pentaiwatch.pipeline import run
 from tests import kit, sample
@@ -123,7 +123,8 @@ class Recon(unittest.TestCase):
                 self.assertFalse(got[QUICK]["internal"])
                 self.assertIn("## Recon: the starting phase", md)
                 self.assertLess(md.index("## Recon: the starting phase"), md.index("## Agentic activity"))
-                self.assertIn("| 198.51.100.150 | **Opened with a tool's starter port set** (Quick web and SSH check "
+                self.assertIn("| 198.51.100.150 ([on the map](explorer.html#source=198.51.100.150)) | "
+                              "**Opened with a tool's starter port set** (Quick web and SSH check "
                               "(Strix, Decepticon))", md)
                 cov = {c["detector"]: c for c in det["coverage"]}
                 self.assertEqual(cov["Recon: tools' starter port sets"]["techniques"], ["T1595.001", "AML.T0116"])
@@ -238,6 +239,41 @@ class Recon(unittest.TestCase):
         self.assertNotIn("## Agentic activity", md)
         with open(paths["recon.html"], encoding="utf-8") as fh:
             self.assertIn("<title>PentAIWatch recon report</title>", fh.read())
+
+    def test_recon_on_the_explorer(self):
+        src = os.path.join(self.tmp.name, "map")
+        os.makedirs(src)
+        kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions() + recon_sessions())
+        kit.write_zeek_log(os.path.join(src, "http.log"), "http", kit.HTTP_FIELDS, kit.HTTP_TYPES, web_rows())
+        kit.write_zeek_log(os.path.join(src, "dns.log"), "dns", kit.DNS_FIELDS, kit.DNS_TYPES, dns_rows())
+        res, paths = run([src], os.path.join(src, "out"))
+        with open(paths["explorer.html"], encoding="utf-8") as fh:
+            scene = explore.read_data(fh.read())
+        by = {s["ip"]: s for s in scene["sources"]}
+        recon = {r["source"] for r in res["detection"]["recon"] if not r["internal"]}
+        # every outside address with recon is drawn; those that did not sweep after the sweeps, as recon only
+        self.assertLessEqual(recon, set(by))
+        only = [s["ip"] for s in scene["sources"] if s.get("recon_only")]
+        self.assertEqual(sorted(only), sorted(recon - {f["source"] for f in res["detection"]["findings"]}
+                                              - {s["ip"] for s in scene["sources"] if not s.get("recon_only")}))
+        self.assertEqual(scene["sources"][-len(only):], [by[ip] for ip in only])
+        q = by[QUICK]
+        self.assertEqual((q["flagged"], q["label"], q["recon"][0]["kind"]),
+                         (False, explore.RECON_ONLY, "starter_ports"))
+        hosts = {h["ip"]: i for i, h in enumerate(scene["hosts"])}
+        self.assertEqual(sorted(q["recon_hosts"]), sorted(hosts[ip] for ip in sample.HOSTS[:3]))
+        self.assertEqual(sorted(q["tried"]), sorted(q["recon_hosts"]))
+        # a web-only address has no session to draw, but its recon still points at the host it read
+        f = by[FILES]
+        self.assertEqual((f["tried"], f["services_probed"]), ([], 0))
+        self.assertEqual(f["recon_hosts"], [hosts[WEB]])
+        self.assertEqual(scene["counts"]["recon"], len(recon))
+        self.assertEqual(scene["counts"]["recon_drawn"], len(recon))
+        with open(paths["report.md"], encoding="utf-8") as fh:
+            self.assertIn(f"| {FILES} ([on the map](explorer.html#source={FILES})) |", fh.read())
+        # the findings and their beams are as without recon
+        self.assertEqual([s["ip"] for s in scene["sources"] if s["flagged"]],
+                         [f["source"] for f in res["detection"]["findings"]])
 
     def test_a_recon_csv_cell_cannot_be_a_formula(self):
         self.assertEqual(report._csv_cell("=cmd|x"), "'=cmd|x")

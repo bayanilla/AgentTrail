@@ -3,7 +3,7 @@
    Only the rules this page uses are here, written as one set instead of a base plus theme overrides. */
 :root{--bg:#111214;--fg:#e6e6e3;--muted:#a0a19d;--line:#2b2d31;--panel:#17181b;--ctl:#1e2024;--ctl-line:#3a3c41;
 --ctl-line-hi:#505358;--hover:#24262a;--seg:#2a2c30;--accent:#45b0c2;--sel:#16292e;--r:4px;
---t0:#c9a544;--l1:#d98845;--l2:#e5534b;--l3:#f0457a;--sweep:#8a8d91;--answered:#7c9fd4;--tried:#6f7276;
+--t0:#c9a544;--l1:#d98845;--l2:#e5534b;--l3:#f0457a;--sweep:#8a8d91;--recon:#3fb8a9;--answered:#7c9fd4;--tried:#6f7276;
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
@@ -68,7 +68,11 @@ body:not(.gl3d) #viewctl{display:none}
 /* a source's mark (diamond) and a host's (dot), in the colours of the map */
 .dm{display:inline-block;flex:none;width:9px;height:9px;transform:rotate(45deg);background:var(--sweep);margin:0 2px}
 .dm.hollow{background:transparent;border:1.5px solid var(--sweep)}
+.dm.hollow.recon{border-color:var(--recon)}
+#panel p.m{color:var(--muted);font-size:11.5px}.row .hl{color:var(--recon);cursor:pointer;text-decoration:underline dotted}
 .sw{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--tried);margin:0 2px}
+.sw.c-recon,.pill.c-recon{background:var(--recon)}
+.hrow.rc .nm{flex:none}.hrow.rc .ip{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}
 .c-t0{background:var(--t0)}.c-l1{background:var(--l1)}.c-l2{background:var(--l2)}.c-l3{background:var(--l3)}
 .c-answered{background:var(--answered)}.c-tried{background:var(--tried)}
 .pill{display:inline-block;flex:none;padding:0 7px;border-radius:3px;font-size:11px;font-weight:600;color:#14150f;background:var(--sweep)}

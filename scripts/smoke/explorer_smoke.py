@@ -10,7 +10,8 @@ links to a source. A page fails when
     holds (the more-than-1,024-bodies bug VulnScope MAX fixed in the renderer this page uses), or
   * a selected source does not get one dashed beam per subnet it swept and one solid beam per drawn
     host it kept coming back to, in 3D and in Flat alike, or
-  * a source's panel does not give its tier or level, or the reason it is not flagged, or
+  * a source's panel does not give its tier or level, or the reason it is not flagged, or the recon
+    it showed, or
   * a source that narrowed has no Timeline, or its Timeline does not draw, window by window, the
     sessions, bursts and pauses the data holds, or pointing at a burst, zooming to it, replaying and
     leaving do not work, or
@@ -140,10 +141,15 @@ def expected(data: dict) -> dict:
         if s["flagged"]:
             verdict = f"Level {s['level']}" if s["level"] else "Tier 0"
             body = ["Timing", "Not evaluated" if s["timing"]["status"] != "agentic" else "Typical pause"]
+        elif s.get("recon_only"):
+            verdict = "Recon seen"
+            body = ["Why it is not flagged", "did not sweep enough"]
         else:
             # the reason is checked by words only its paragraph has (the verdict line repeats the label)
             verdict = "Not flagged"
             body = ["Why it is not flagged", "The timing signal asks for" if s["narrowed"] else "looks like plain scanning"]
+        if s.get("recon"):      # an address that showed recon lists every kind of it
+            body += ["Recon seen"] + [r["detail"] for r in s["recon"]]
         says[s["ip"]] = {"verdict": [verdict, s["label"]], "body": body}
     return {"sources": len(data["sources"]), "hosts": len(data["hosts"]),
             "subnets": sum(1 for n in data["subnets"] if n["drawn"]), "beams": beams, "says": says,
