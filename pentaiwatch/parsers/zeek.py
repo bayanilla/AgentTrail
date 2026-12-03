@@ -138,11 +138,13 @@ def web_matcher(web, recon=None):
              if web is not None else [])
     files = ({p.lower().rstrip("/") or "/": label for label, paths in recon.recon_files.items() for p in paths}
              if recon is not None else None)
-    return agents, names, files
+    oob = ([(n.lower().strip("."), label) for label, items in recon.oob_names.items() for n in items if n.strip(".")]
+           if recon is not None else [])
+    return agents, names, files, oob
 
 
 def _either_check(matcher) -> str:
-    agents, names, files = matcher
+    agents, names, files, _ = matcher
     parts = (["agentic tools' user agents and watched names (the web settings)"] if agents or names else []) + (
         ["recon (the recon settings)"] if files is not None else [])
     return " and ".join(parts) or "nothing"
@@ -176,17 +178,43 @@ def _recon_hits(rec: dict, src: str, dst: str, files: dict):
                      src_ip=src, dst_ip=dst, dst_port=port, text="")
 
 
+def _asked_name(rec: dict, stream: str) -> str:
+    """The name a dns query, an http Host or an ssl server name asked for, lower case, no final dot."""
+    name = text(rec.get(WEB_NAME_FIELD[stream])).lower().strip(".")
+    if stream == "http":
+        name = name.rsplit(":", 1)[0] if name.count(":") == 1 else name     # Host: name:port
+    return name
+
+
+def _srv_service(query: str) -> str:
+    """The service an SRV query asks for: its first two labels when both start with "_", such as
+    _ldap._tcp for _ldap._tcp.dc._msdcs.example.com. '' when it is not that shape."""
+    parts = query.lower().strip(".").split(".")
+    return ".".join(parts[:2])[:60] if len(parts) >= 3 and parts[0].startswith("_") and parts[1].startswith("_") else ""
+
+
 def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
     """The WebHits of one http, dns or ssl record: at most one per kind. A user agent matches when it
     contains a pattern, ignoring case. A name matches when it is a listed name or ends with "." and
     a listed name (api.x.ai matches api.x.ai, not max.ai)."""
     stats.web_rows[stream] += 1
-    agents, names, files = matcher
+    agents, names, files, oob = matcher
     src, dst = clean_ip(rec.get("id.orig_h")), clean_ip(rec.get("id.resp_h"))
     if not src or not dst:
         return
     if stream == "http" and files is not None:
         yield from _recon_hits(rec, src, dst, files)
+    if stream == "dns" and files is not None and text(rec.get("qtype_name")).upper() == "SRV":
+        service = _srv_service(text(rec.get("query")))
+        if service:
+            yield WebHit(ts=parse_ts(rec.get("ts")), kind="srv", label=service, stream=stream, src_ip=src, dst_ip=dst,
+                         dst_port=clean_port(rec.get("id.resp_p")), text="")
+    if oob:
+        asked = _asked_name(rec, stream)
+        label = next((label for n, label in oob if asked == n or asked.endswith("." + n)), None) if asked else None
+        if label:
+            yield WebHit(ts=parse_ts(rec.get("ts")), kind="oob", label=label, stream=stream, src_ip=src, dst_ip=dst,
+                         dst_port=clean_port(rec.get("id.resp_p")), text=asked[:MAX_WEB_TEXT])
     ts, port = None, None
     if stream == "http" and agents:
         ua = text(rec.get("user_agent"))
@@ -196,9 +224,7 @@ def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
             ts, port = parse_ts(rec.get("ts")), clean_port(rec.get("id.resp_p"))
             yield WebHit(ts=ts, kind="agent", label=tool, stream=stream, src_ip=src, dst_ip=dst, dst_port=port,
                          text=ua[:MAX_WEB_TEXT])
-    name = text(rec.get(WEB_NAME_FIELD[stream])).lower().strip(".")
-    if stream == "http":
-        name = name.rsplit(":", 1)[0] if name.count(":") == 1 else name     # Host: name:port
+    name = _asked_name(rec, stream)
     label = next((label for n, label in names if name == n or name.endswith("." + n)), None) if name else None
     if label:
         yield WebHit(ts=ts or parse_ts(rec.get("ts")), kind="name", label=label, stream=stream, src_ip=src,

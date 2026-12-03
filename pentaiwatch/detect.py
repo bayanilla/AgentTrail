@@ -593,7 +593,8 @@ def detect(con, cfg: Config, *, while_scored=None) -> Detection:
             out.web_logs = {stream: int(n) for stream, n in con.execute("SELECT stream, n FROM web_logs ORDER BY 1").fetchall()}
         if cfg.web.check:
             _web(con, cfg, out, start, nm)
-        web_recon = recon_mod.web_signs(con, cfg, start, _internal_test(cfg), _allow_list(cfg)) if cfg.recon.check else []
+        web_recon = (recon_mod.web_signs(con, cfg, start, _internal_test(cfg), _allow_list(cfg))
+                     + recon_mod.dns_signs(con, cfg, start, _internal_test(cfg), _allow_list(cfg))) if cfg.recon.check else []
         _common_sessions(con, cfg, start)
         out.inbound_sessions, out.outside_sources = con.execute(
             "SELECT count(*), count(DISTINCT src_ip) FROM pw_sessions").fetchone()
@@ -2112,6 +2113,11 @@ def _coverage(con, cfg: Config, out: Detection) -> list[Coverage]:
                          "not checked" if not cfg.recon.check or not http else "checked",
                          "recon.check is off" if not cfg.recon.check else f"{http:,} http records; plain HTTP only"
                          if http else "no Zeek http.log was given; connection logs carry no paths"))
+    dns = out.web_logs.get("dns", 0)
+    rows.append(Coverage("Recon: SRV record sweeps and out-of-band test services",
+                         "not checked" if not cfg.recon.check or not dns else "checked",
+                         "recon.check is off" if not cfg.recon.check else f"{dns:,} dns records; out-of-band names also "
+                         "from any http and ssl records" if dns else "no Zeek dns.log was given; connection logs carry no names"))
     rows.append(Coverage("Fixed-interval calls out", "checked" if cfg.beacon.check else "not checked",
                          "internal hosts' sessions out with a logged start time" if cfg.beacon.check
                          else "beacon.check is off"))

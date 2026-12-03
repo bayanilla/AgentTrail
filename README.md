@@ -442,6 +442,18 @@ With Zeek's `http.log` beside the `conn.log` (plain HTTP only; it does not see i
   The client name each request started its user agent with is listed: `Go-http-client` is what
   ARTEX's enrichment probe sends unless the operator sets one, and `norma` is ARTEX's page fetcher.
 
+With Zeek's `dns.log`:
+
+- **SRV record sweep.** One address asking for `srv_min_services` (20) or more different SRV
+  services (`_ldap._tcp`, `_sip._tls`, `_autodiscover._tcp` and so on) in one clock hour, as
+  ARTEX's bbot common-SRV check and Strix's directory recon do. A Windows client asks for a handful.
+  In dns.log the asker is often your resolver, which asks for every client, so a busy resolver can
+  show up here: check which client was behind it.
+- **Out-of-band test service.** An internal host that looked up (or, in http.log and ssl.log,
+  connected to) one of `oob_names`: interactsh's public servers, which nuclei uses by default and
+  Strix names. A scanner's payload makes a vulnerable server call one, so a host of yours asking for
+  one probably ran a test payload somebody sent it. Look at what reached that host just before.
+
 Recon is seen, not an attack: a person typing the same nmap command looks the same. A recon sign
 never flags a source and never turns a lead into a flag. The section says when the same address is
 also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
@@ -632,7 +644,11 @@ first is used, a warning names the others, and `--config` settles it.
     "min_recon_files": 3,
     "discovery_min_requests": 200,
     "discovery_min_missing_share": 0.6,
-    "root_probe_min_hosts": 10
+    "root_probe_min_hosts": 10,
+    "srv_min_services": 20,
+    "oob_names": {
+      "interactsh (nuclei, Strix)": ["oast.pro", "oast.live", "oast.site", "oast.online", "oast.fun", "oast.me"]
+    }
   },
   "targets": {
     "Edge device admin or VPN": [541, 4443, 8443, 9443, 10443],

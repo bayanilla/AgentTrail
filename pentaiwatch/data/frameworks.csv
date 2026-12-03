@@ -34,3 +34,6 @@ recon_ports,atlas,AML.T0116,Autonomous Reconnaissance,Reconnaissance,possible,Th
 recon_web,attack,T1595.003,Wordlist Scanning,Reconnaissance,direct,Path guessing: hundreds of requests to one host in an hour and most of them not found
 recon_web,attack,T1594,Search Victim-Owned Websites,Reconnaissance,possible,Recon files and front pages read to learn what each site is and runs
 recon_web,atlas,AML.T0116,Autonomous Reconnaissance,Reconnaissance,possible,The files and steps are the ones the agentic tools' web recon takes first. A person or a plain scanner can take them too
+recon_dns,attack,T1590.002,DNS,Reconnaissance,direct,Many different SRV services asked for in an hour map which services a domain runs
+recon_dns,attack,T1595.002,Vulnerability Scanning,Reconnaissance,possible,A host of yours calling an out-of-band test service is how a scanner confirms a payload worked
+recon_dns,atlas,AML.T0116,Autonomous Reconnaissance,Reconnaissance,possible,The SRV check and the out-of-band service are ones the agentic tools use. Other scanners use them too

@@ -311,7 +311,17 @@ class Recon:
       tool (ffuf, gobuster, katana) gives.
     * Front-page probing: one outside source asking for the front page (GET /) of
       ``root_probe_min_hosts`` or more of your hosts in one clock hour, to read what each one is, as
-      ARTEX's enrichment and httpx do. The client names it sent are listed with it."""
+      ARTEX's enrichment and httpx do. The client names it sent are listed with it.
+
+    With Zeek's dns.log:
+
+    * SRV record sweep: one address asking for ``srv_min_services`` or more different SRV services
+      (such as _ldap._tcp, _sip._tls, _autodiscover._tcp) in one clock hour, as bbot's common-SRV
+      check (run by ARTEX) and Strix's directory recon do. A Windows client asks for a handful; your
+      resolver asks on behalf of every client, so a busy resolver can reach it too.
+    * ``oob_names``: an internal host that looked up or connected to an out-of-band test service:
+      the scanners' payloads make a vulnerable server call one, so a host of yours asking for one
+      probably ran a test payload sent to it. Also read from the http Host and the ssl server name."""
     check: bool = True
     opener_seconds: float = 120          # from a source's first session to a host: its opening move
     max_extra_ports: int = 2             # ports tried in that opening move beyond the set
@@ -340,6 +350,13 @@ class Recon:
     discovery_min_requests: int = 200    # requests to one host in one clock hour ...
     discovery_min_missing_share: float = 0.6   # ... this share or more of them answered 404
     root_probe_min_hosts: int = 10       # hosts whose front page one source asked for in one clock hour
+    srv_min_services: int = 20           # different SRV services one address asked for in one clock hour
+    # interactsh's default public servers (projectdiscovery/interactsh pkg/client/client.go, read
+    # 2026-12-03), which nuclei uses and Strix names (oast.fun).
+    oob_names: dict[str, list[str]] = field(
+        default_factory=lambda: {
+            "interactsh (nuclei, Strix)": ["oast.pro", "oast.live", "oast.site", "oast.online", "oast.fun", "oast.me"],
+        }, metadata={"kind": "lists"})
 
 
 # Kinds of service the ARTEX and CyberStrikeAI reporting names as what the agents went for, by TCP or
@@ -681,6 +698,12 @@ def check(cfg: Config, name: str = "settings") -> None:
                         "recon.root_probe_min_hosts must be 1 or more")
     if not 0 < r.discovery_min_missing_share <= 1:
         raise UserError(f"{name}: recon.discovery_min_missing_share must be more than 0 and at most 1 (0.6 means 60%)")
+    if r.srv_min_services < 2:
+        raise UserError(f"{name}: recon.srv_min_services must be 2 or more")
+    for label, items in r.oob_names.items():
+        for item in items:
+            if "." not in item.strip(". ") or " " in item.strip() or "/" in item:
+                raise UserError(f"{name}: recon.oob_names.{label}: '{item}' is not a host name such as oast.fun")
     for label, paths in r.recon_files.items():
         for path in paths:
             if not path.startswith("/") or " " in path:

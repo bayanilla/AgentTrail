@@ -61,18 +61,43 @@ def web_rows() -> list[list]:
     return rows
 
 
+SERVER, DC, RESOLVER, CLIENT = "10.10.1.12", "10.10.1.5", "10.10.0.53", "10.10.2.40"
+SRV = ["_ldap._tcp", "_kerberos._tcp", "_gc._tcp", "_kpasswd._tcp", "_sip._tls", "_sip._tcp", "_sip._udp",
+       "_sipfederationtls._tcp", "_autodiscover._tcp", "_xmpp-server._tcp", "_xmpp-client._tcp", "_caldav._tcp",
+       "_caldavs._tcp", "_carddav._tcp", "_carddavs._tcp", "_imaps._tcp", "_submission._tcp", "_pop3s._tcp",
+       "_h323cs._tcp", "_h323ls._udp", "_ldaps._tcp", "_minecraft._tcp"]
+
+
+def dns(ts, src, query, qtype="A", server=RESOLVER):
+    row = kit.dns_row(ts, src, query, resolver=server)
+    row[kit.DNS_FIELDS.index("qtype_name")] = qtype
+    return row
+
+
+def dns_rows() -> list[list]:
+    rows = [dns(T + i, FILES, f"{svc}.corp.example", "SRV", server=DC) for i, svc in enumerate(SRV)]
+    # a Windows client finding its domain controller: a handful of services, many times
+    rows += [dns(T + 100 + i, CLIENT, f"{svc}.dc._msdcs.corp.example", "SRV")
+             for i, svc in enumerate(["_ldap._tcp", "_kerberos._tcp", "_gc._tcp", "_kpasswd._tcp"] * 5)]
+    rows += [dns(T + 200, SERVER, "c58bduhe008dovpvhvugcbemp63evi1ai.oast.fun"), dns(T + 201, SERVER, "x.OAST.pro."),
+             dns(T + 202, CLIENT, "notoast.fun"), dns(T + 203, FUZZ, "abc.oast.me")]
+    return rows
+
+
 class Recon(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def analyze(self, sessions, zeek=True, firewall=False, settings=None, http_log=None):
+    def analyze(self, sessions, zeek=True, firewall=False, settings=None, http_log=None, dns_log=None):
         src = os.path.join(self.tmp.name, f"in{len(os.listdir(self.tmp.name))}")
         os.makedirs(src)
         if zeek:
             kit.write_zeek_conn(os.path.join(src, "conn.log"), sessions)
         if http_log is not None:
             kit.write_zeek_log(os.path.join(src, "http.log"), "http", kit.HTTP_FIELDS, kit.HTTP_TYPES, http_log)
+        if dns_log is not None:
+            kit.write_zeek_log(os.path.join(src, "dns.log"), "dns", kit.DNS_FIELDS, kit.DNS_TYPES, dns_log)
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings is not None:
@@ -163,10 +188,35 @@ class Recon(unittest.TestCase):
                                                      "discovery_min_missing_share": 0.3}})
         self.assertIn(CRAWLER, {r["source"] for r in det["recon"]})
 
+    def test_dns_recon_srv_sweep_and_out_of_band_services(self):
+        _, det, md = self.analyze(sample.sessions(), dns_log=dns_rows())
+        got = {r["source"]: {g["kind"]: g for g in r["signs"]} for r in det["recon"]}
+        self.assertEqual(sorted(got), sorted([FILES, SERVER]))
+        sw = got[FILES]["srv_sweep"]
+        self.assertEqual((sw["hosts"], sw["events"]), ([DC], 22))
+        self.assertIn("up to 22 different SRV services in an hour", sw["detail"])
+        ob = got[SERVER]["oob_callback"]
+        self.assertEqual((ob["label"], ob["events"], ob["hosts"]), ("interactsh (nuclei, Strix)", 2, [RESOLVER]))
+        self.assertIn("c58bduhe008dovpvhvugcbemp63evi1ai.oast.fun", ob["detail"])
+        [srv] = [r for r in det["recon"] if r["source"] == SERVER]
+        self.assertTrue(srv["internal"])
+        self.assertEqual([r["source"] for r in det["recon"]][-1], SERVER)          # outside sources first
+        cov = {c["detector"]: c for c in det["coverage"]}
+        row = cov["Recon: SRV record sweeps and out-of-band test services"]
+        self.assertEqual((row["status"], row["techniques"]), ("checked", ["T1590.002", "T1595.002", "AML.T0116"]))
+        self.assertIn("10.10.1.12 (internal host)", md)
+
+    def test_dns_recon_thresholds_are_settings(self):
+        _, det, _ = self.analyze(sample.sessions(), dns_log=dns_rows(),
+                                 settings={"recon": {"srv_min_services": 4, "oob_names": {"interactsh (nuclei, Strix)": []}}})
+        got = {r["source"]: [g["kind"] for g in r["signs"]] for r in det["recon"]}
+        self.assertEqual(got, {FILES: ["srv_sweep"], CLIENT: ["srv_sweep"]})
+
     def test_bad_settings_are_refused(self):
         for bad in ({"opener_seconds": 0}, {"max_extra_ports": -1}, {"starter_sets": {"x": [80]}},
                     {"starter_sets": {"x": [80, 70000]}}, {"recon_files": {"x": ["robots.txt"]}},
-                    {"discovery_min_missing_share": 0}, {"root_probe_min_hosts": 0}):
+                    {"discovery_min_missing_share": 0}, {"root_probe_min_hosts": 0}, {"srv_min_services": 1},
+                    {"oob_names": {"x": ["oast"]}}):
             with self.subTest(bad=bad):
                 cfg = config.Config()
                 with self.assertRaises(UserError):
