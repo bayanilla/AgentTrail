@@ -26,6 +26,9 @@ Sources:
 Usage:
   curl -sSLO https://raw.githubusercontent.com/SecureDataSolutions/artex-hunting-pack/main/iocs.csv
   python scripts/known_bad/build.py iocs.csv > spotter/data/known_bad.csv
+  python scripts/known_bad/agent_hosts.py scripts/known_bad/agent_hosts_2026_12.csv spotter/data/known_bad.csv
+
+The second step merges the AI agent hosts list back in (see agent_hosts.py).
 
 Nothing here downloads anything; Spotter itself never goes online.
 """

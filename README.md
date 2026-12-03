@@ -175,7 +175,7 @@ writes the tests' sample logs into `demo/input/`, analyzes them and leaves
 |---|---|
 | `network_map.csv` | Your address ranges with names (`cidr,name,type`). Every range in it counts as internal, and the names appear in the report. Without it, RFC 1918 ranges are internal. |
 | `known_scanners.csv` | Sources you expect (`address,name,owner,expires,scope`): your own scanners, attack-surface services, a red team you hired. A row with only an address and a name is never flagged; a row with an owner, an expiry or a scope is an [authorization](#authorized-testing). |
-| `known_bad.csv` | Attacker addresses to flag on sight (`address,name,confidence,reference`; an address, a CIDR range or `first-last`). Added to the bundled list described under [Published attacker addresses](#published-attacker-addresses). |
+| `known_bad.csv` | Attacker addresses to flag on sight (`address,name,confidence,reference`, optionally `tools,first_seen,last_seen`; an address, a CIDR range or `first-last`). Added to the bundled list described under [Published attacker addresses](#published-attacker-addresses). |
 | `spotter.json` | Settings you want to change. Every threshold is a setting. |
 
 Each can also be given on the command line: `--network-map`, `--known-scanners`, `--known-bad`, `--config`.
@@ -222,6 +222,19 @@ words. Addresses known only through someone else's collection were left out.
 
 Each row keeps who published it, how sure they were and where. `scripts/known_bad/build.py` rebuilds it from a newer copy of the pack; Spotter
 never downloads it.
+
+Merged into it on 3 December 2026: the AI agent hosts list (`scripts/known_bad/agent_hosts_2026_12.csv`,
+kept as received), 7,018 addresses seen hosting AI pentest agents such as ARTEX, CyberStrikeAI,
+hermes-agent, Viper, AutoCVE, PentAGI, DeepAudit, Cairn and RedAmon. Each row on that list gives
+the tools, its own level for each (confirmed or probable), the network, the first and last date
+seen, and any command-and-control framework or cluster seen there; all of that goes into the name a
+match shows, and the tools and dates into three more columns (`tools`, `first_seen`, `last_seen`).
+Confirmed is high confidence and probable medium. The 230 addresses that list puts on a CDN network
+(mostly Cloudflare) are left out: a CDN address fronts thousands of unrelated sites. Where a vendor
+already published an address (13), or a range that holds it (51), the publisher's name, confidence
+and reference stand and the list's tools and dates are added, so the bundled list now holds 6,987
+addresses and ranges, one row each. `scripts/known_bad/agent_hosts.py` does the merge and can be run
+again after `build.py`.
 
 A source on that list, or on your own `known_bad.csv`, that reached an internal host is flagged
 whatever its traffic looked like. When its traffic also fired the three signals, its finding says

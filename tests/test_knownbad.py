@@ -66,6 +66,62 @@ class Lists(unittest.TestCase):
         for ip in ("103.142.140.158", "118.107.47.11", "47.79.4.33", "102.216.154.102"):
             self.assertIsNone(lists.match(ip))
 
+    def test_the_ai_agent_hosts_list_is_merged_with_its_tool_level_and_dates(self):
+        lists = knownbad.KnownBad(knownbad.bundled())
+        # new addresses: the tool, the list's own level, where and when, in the name every match shows
+        hit = lists.match("98.81.172.93")
+        self.assertEqual((hit["confidence"], hit["tools"], hit["first_seen"], hit["last_seen"]),
+                         ("high", ["pentagi"], "2026-11-29", "2026-11-29"))
+        self.assertIn("pentagi (confirmed)", hit["name"])
+        self.assertIn("AS14618", hit["name"])
+        self.assertIn("agent_hosts_2026_12.csv", hit["reference"])
+        hit = lists.match("96.30.197.163")
+        self.assertEqual((hit["confidence"], hit["tools"]), ("medium", ["hermes-agent"]))   # probable
+        self.assertIn("C2 Meterpreter", lists.match("62.50.145.5")["name"])
+        # already published: the publisher's name, confidence and reference stand, the list is added
+        hit = lists.match(LISTED)
+        self.assertTrue(hit["name"].startswith("ARTEX: primary origin"))
+        self.assertIn("also on the AI agent hosts list: artex (confirmed)", hit["name"])
+        self.assertEqual((hit["confidence"], hit["tools"]), ("medium", ["artex"]))
+        self.assertTrue(hit["reference"].startswith("https://github.com/PaloAltoNetworks/"))
+        # inside a published range: both named, both references
+        hit = lists.match("38.11.221.66")
+        self.assertIn("Check Point", hit["name"])
+        self.assertIn("artex (confirmed)", hit["name"])
+        self.assertTrue(hit["reference"].startswith("https://research.checkpoint.com/"))
+        # a CDN address fronts unrelated sites: left out
+        self.assertIsNone(lists.match("188.114.97.0"))
+        self.assertIsNone(lists.match("2606:4700:3036::6815:3bca"))
+
+    def test_every_non_cdn_row_of_the_agent_hosts_list_is_in_the_bundled_list_once(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "scripts", "known_bad", "agent_hosts_2026_12.csv"), encoding="utf-8",
+                  newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        entries = knownbad.bundled()
+        cidrs = [e["cidr"] for e in entries]
+        self.assertEqual(len(cidrs), len(set(cidrs)))                    # one row per address
+        lists = knownbad.KnownBad(entries)
+        for r in rows:
+            hit = lists.match(r["indicator"])
+            if r["network"] == "cdn":
+                self.assertTrue(hit is None or "agent hosts" not in hit["name"], r["indicator"])
+                continue
+            self.assertEqual(hit["tools"], r["tools"].split("|"), r["indicator"])
+            self.assertEqual((hit["first_seen"], hit["last_seen"]), (r["first_seen"], r["last_seen"]))
+
+    def test_merging_again_changes_nothing(self):
+        import importlib.util
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        spec = importlib.util.spec_from_file_location("agent_hosts", os.path.join(root, "scripts", "known_bad",
+                                                                                  "agent_hosts.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with open(knownbad.BUNDLED, encoding="utf-8") as fh:
+            now = fh.read()
+        again = mod.merge(os.path.join(root, "scripts", "known_bad", "agent_hosts_2026_12.csv"), knownbad.BUNDLED)
+        self.assertEqual(again, now)
+
     def test_your_file(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "known_bad.csv")
@@ -76,6 +132,7 @@ class Lists(unittest.TestCase):
             self.assertEqual([e["cidr"] for e in got], ["203.0.113.0/28", "198.51.100.7/32", "192.0.2.1/32", "192.0.2.2/32"])
             self.assertEqual((got[0]["confidence"], got[0]["reference"], got[0]["list_name"]), ("high", "ticket 1", "known_bad.csv"))
             self.assertEqual(got[2]["confidence"], "")          # not one of high / medium / low
+            self.assertEqual((got[0]["tools"], got[0]["first_seen"]), ([], ""))
             with open(path, "a", encoding="utf-8") as fh:
                 fh.write("not-an-address,x\n")
             with self.assertRaisesRegex(UserError, "known_bad.csv line 7: 'not-an-address'"):
@@ -144,6 +201,12 @@ class Detection(unittest.TestCase):
     def test_an_internal_address_is_never_matched(self):
         res, _ = self.analyze(sample.sessions(), {"known_bad.csv": "10.10.1.0/24,oops\n"})
         self.assertEqual(res["detection"]["known_sources"], [])
+
+    def test_a_match_carries_the_tools_the_list_saw(self):
+        res, md = self.analyze(sample.sessions() + visits("98.81.172.93"))
+        [k] = res["detection"]["known_sources"]
+        self.assertEqual((k["source"], k["confidence"], k["tools"]), ("98.81.172.93", "high", ["pentagi"]))
+        self.assertIn("pentagi (confirmed)", md)
 
     def test_command_line_file(self):
         path = os.path.join(self.tmp.name, "mine.csv")
