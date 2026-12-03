@@ -72,7 +72,7 @@ def _load(store, paths, overrides, skew_seconds, batch_size, options) -> Dataset
     jobs = []
     for fid, path in enumerate(paths):
         name = os.path.basename(path)
-        fmt = overrides.get(path) or overrides.get(name) or detect(path)
+        fmt = overrides.get(path) or overrides.get(name) or detect(path, getattr(options.get("paloalto"), "fields", None))
         if fmt is None:
             skipped = ParseStats(file=name, fmt="unknown")
             skipped.note("not a Zeek or Palo Alto log; left out")

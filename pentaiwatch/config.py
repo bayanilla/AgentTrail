@@ -305,34 +305,39 @@ DEFAULT_TARGETS = {
 # "source_address" and "SOURCE ADDRESS" are the same name.
 #
 # Where these defaults come from: the columns of the Palo Alto export bundled with VulnScope MAX's
-# samples, plus the other spellings MAX's reader accepts. That export has no generated time, no
-# elapsed time and no packet count; for those three the names are the ones in Palo Alto's
-# published log format (and the "(sec)" spelling of the web export). A name the file does not
-# have is simply not used, and the report lists which column each time was read from.
+# samples, plus the other spellings MAX's reader accepts, plus the display names and the field
+# names in parentheses on Palo Alto's "Traffic Log Fields" page (PAN-OS 12.2 help and the syslog
+# field descriptions, page updated Oct 25, 2026; read 2026-12-03). Exports from the web interface
+# and Panorama use the display names ("Source Address"); tools that store the logs often use the
+# field names ("src", "bytes_received"). A name the file does not have is simply not used, and the
+# report lists which column each time was read from.
 PA_FIELDS: dict[str, list[str]] = {
     "type": ["Type"],                                    # TRAFFIC or THREAT
-    "subtype": ["Threat/Content Type"],                  # start, end, drop, deny (traffic rows)
-    "start": ["Start Time"],                             # when the session started
-    "end": ["Generate Time", "Generated Time", "Receive Time", "Time Logged"],   # when it was logged (its end)
+    "subtype": ["Threat/Content Type", "Subtype"],       # start, end, drop, deny (traffic rows)
+    "start": ["Start Time", "start"],                    # when the session started
+    "end": ["Generate Time", "Generated Time", "time_generated", "Receive Time",
+            "Time Logged"],                                                      # when it was logged (its end)
     "elapsed": ["Elapsed Time (sec)", "Elapsed Time", "elapsed"],                # whole seconds it lasted
-    "source": ["Source address", "Source IP", "src_ip"],                         # the address BEFORE any NAT
-    "destination": ["Destination address", "Destination IP", "dst_ip"],
-    "source_port": ["Source Port", "src_port"],
-    "destination_port": ["Destination Port", "dst_port"],
-    "protocol": ["IP Protocol", "Protocol"],
+    "source": ["Source address", "Source IP", "src_ip", "src"],                  # the address BEFORE any NAT
+    "destination": ["Destination address", "Destination IP", "dst_ip", "dst"],
+    "source_port": ["Source Port", "src_port", "sport"],
+    "destination_port": ["Destination Port", "dst_port", "dport"],
+    "protocol": ["IP Protocol", "Protocol", "proto"],
     "action": ["Action"],
-    "bytes_sent": ["Bytes Sent"],
-    "bytes_received": ["Bytes Received"],                # server to client
+    "bytes_sent": ["Bytes Sent"],                        # client to server
+    "bytes_received": ["Bytes Received"],                # server to client ("Bytes" is both ways added up)
     "packets_received": ["Packets Received", "pkts_received"],                   # server to client
-    "application": ["Application"],
-    "source_zone": ["Source Zone", "From Zone"],
-    "destination_zone": ["Destination Zone", "To Zone"],
+    "application": ["Application", "app"],
+    "source_zone": ["Source Zone", "From Zone", "from"],
+    "destination_zone": ["Destination Zone", "To Zone", "to"],
     "threat_name": ["Threat/Content Name", "Threat Name", "Threat ID", "Name"],  # threat rows
     "severity": ["Severity"],                                                    # threat rows
 }
 # Syslog lines (no header row): where each field sits, counted from the Type column (the one that
 # holds TRAFFIC or THREAT), so a syslog prefix of any length in front does not matter. These follow
-# Palo Alto's published field order; MAX's reader uses the same positions.
+# Palo Alto's published field order (checked against the PAN-OS 12.2 "Traffic Log Fields" page on
+# 2026-12-03: Type is field 3, Source Address 7, Bytes Received 33, Packets Received 45, counted from
+# 0). MAX's reader uses the same positions.
 PA_SYSLOG_OFFSETS: dict[str, int | None] = {
     "subtype": 1, "end": 3, "source": 4, "destination": 5, "application": 11, "source_zone": 13,
     "destination_zone": 14, "source_port": 21, "destination_port": 22, "protocol": 26, "action": 27,

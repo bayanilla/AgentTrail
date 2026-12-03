@@ -28,7 +28,7 @@ results for joins on a time range, which made the detection find nothing without
 | Log | Accepted as |
 |---|---|
 | Zeek `conn.log` | TSV or JSON |
-| Palo Alto traffic log | A CSV export with a header row, or syslog lines without one |
+| Palo Alto traffic log | A CSV export with a header row (see [Palo Alto logs](#palo-alto-logs)), or syslog lines without one |
 | Zeek `http.log`, `dns.log`, `ssl.log` (optional) | TSV or JSON, beside the `conn.log` |
 
 Give it either log or both. A session that Zeek and the firewall both recorded is counted once.
@@ -590,22 +590,22 @@ first is used, a warning names the others, and `--config` settles it.
   "paloalto": {
     "fields": {
       "type": ["Type"],
-      "subtype": ["Threat/Content Type"],
-      "start": ["Start Time"],
-      "end": ["Generate Time", "Generated Time", "Receive Time", "Time Logged"],
+      "subtype": ["Threat/Content Type", "Subtype"],
+      "start": ["Start Time", "start"],
+      "end": ["Generate Time", "Generated Time", "time_generated", "Receive Time", "Time Logged"],
       "elapsed": ["Elapsed Time (sec)", "Elapsed Time", "elapsed"],
-      "source": ["Source address", "Source IP", "src_ip"],
-      "destination": ["Destination address", "Destination IP", "dst_ip"],
-      "source_port": ["Source Port", "src_port"],
-      "destination_port": ["Destination Port", "dst_port"],
-      "protocol": ["IP Protocol", "Protocol"],
+      "source": ["Source address", "Source IP", "src_ip", "src"],
+      "destination": ["Destination address", "Destination IP", "dst_ip", "dst"],
+      "source_port": ["Source Port", "src_port", "sport"],
+      "destination_port": ["Destination Port", "dst_port", "dport"],
+      "protocol": ["IP Protocol", "Protocol", "proto"],
       "action": ["Action"],
       "bytes_sent": ["Bytes Sent"],
       "bytes_received": ["Bytes Received"],
       "packets_received": ["Packets Received", "pkts_received"],
-      "application": ["Application"],
-      "source_zone": ["Source Zone", "From Zone"],
-      "destination_zone": ["Destination Zone", "To Zone"],
+      "application": ["Application", "app"],
+      "source_zone": ["Source Zone", "From Zone", "from"],
+      "destination_zone": ["Destination Zone", "To Zone", "to"],
       "threat_name": ["Threat/Content Name", "Threat Name", "Threat ID", "Name"],
       "severity": ["Severity"]
     },
@@ -651,9 +651,20 @@ settings, and you only write the entries you change:
   session failed or was answered. See [METHODS.md](METHODS.md).
 
 **Where the default names come from.** The columns of the Palo Alto export bundled with VulnScope
-MAX's samples, plus the other spellings MAX's reader accepts. That export has no generated time,
-no elapsed time and no packet count. For those three, the defaults are the names in Palo Alto's
-published log format and have not been checked against a real export yet. A name your file does
+MAX's samples, plus the other spellings MAX's reader accepts, plus the display names and field
+names (`src`, `dport`, `bytes_received`, `time_generated`, ...) on Palo Alto's PAN-OS 12.2
+"Traffic Log Fields" page (read 2026-12-03). MAX's export has no generated time, no elapsed time
+and no packet count; those names have not been checked against a real export yet.
+
+**The header row.** It does not have to be the first line. PentAIWatch takes the first row, within
+the first 50 lines, that names both a source and a destination address column, and notes how many
+lines above it (a title, notes) were skipped. The columns may be in any order, quoted, and
+separated by commas, tabs, semicolons (Excel in many European locales) or bars. UTF-8 with or
+without a byte order mark and UTF-16 (Excel's "Unicode Text") are read. A header row met again
+further down, as when exports are joined into one file, is skipped, and its column order is used
+for the rows after it. An export with only a `Bytes` column (both directions added up) and no
+`Bytes Received` stops with a message saying so: it cannot tell a probe that was answered from
+one that was not. A name your file does
 not have is simply not used, and the report's input table lists the columns the times and the
 packet count were read from, so a wrong name shows up there instead of in the results.
 

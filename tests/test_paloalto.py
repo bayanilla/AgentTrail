@@ -275,7 +275,7 @@ class FieldMapTests(Base):
         cfg = config.read(p)
         self.assertEqual(cfg.paloalto.fields["source"], ["Client"])
         self.assertEqual(cfg.paloalto.fields["elapsed"], ["Seconds"])            # one name need not be a list
-        self.assertEqual(cfg.paloalto.fields["protocol"], ["IP Protocol", "Protocol"])   # the rest keep defaults
+        self.assertEqual(cfg.paloalto.fields["protocol"], ["IP Protocol", "Protocol", "proto"])   # the rest keep defaults
         self.assertEqual((cfg.paloalto.syslog_offsets["elapsed"], cfg.paloalto.syslog_offsets["start"]), (None, 30))
         self.assertEqual(cfg.paloalto.answered_min_bytes_received, 200)
         self.assertEqual(cfg.settings()["paloalto"]["fields"]["source"], ["Client"])
@@ -514,3 +514,106 @@ class EndToEndTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeaderShapesTests(Base):
+    """The header row of an export is found, whatever shape the export came out in."""
+
+    SESSIONS = [kit.session(1_700_000_000 + i * 5, "203.0.113.9", f"10.0.0.{i % 20 + 1}", 22 + i % 5,
+                            state="S0" if i % 3 else "SF") for i in range(30)]
+
+    def write(self, name, header=None, delim=",", encoding="utf-8", above=(), repeat_at=None, rows=None):
+        h, r = kit.paloalto_rows(self.SESSIONS)
+        header, rows = header or h, rows if rows is not None else r
+        path = self.path(name)
+        with open(path, "w", newline="", encoding=encoding) as fh:
+            for line in above:
+                fh.write(line + "\r\n")
+            w = csv.writer(fh, delimiter=delim, quoting=csv.QUOTE_ALL)
+            w.writerow(header)
+            for i, row in enumerate(rows):
+                if i == repeat_at:
+                    w.writerow(header)
+                w.writerow(row)
+        return path
+
+    def stats(self, ds):
+        return next(s for s in ds.stats if s.fmt == "paloalto")
+
+    def test_title_lines_above_the_header(self):
+        ds = self.load(self.write("traffic.csv", above=["Traffic log export", "", "Panorama, 2026-12-03"]))
+        self.assertEqual(len(ds.flows), 30)
+        self.assertIn("2 line(s) above the header row were skipped (a title or notes)", self.stats(ds).notes)
+
+    def test_semicolons_and_tabs(self):
+        for delim, word in ((";", "semicolons"), ("\t", "tabs"), ("|", "bars")):
+            ds = self.load(self.write("traffic.csv", delim=delim))
+            self.assertEqual(len(ds.flows), 30, word)
+            self.assertIn(f"columns are separated by {word}", self.stats(ds).notes)
+
+    def test_utf16_with_byte_order_mark(self):
+        ds = self.load(self.write("traffic.txt", delim="\t", encoding="utf-16"))
+        self.assertEqual(len(ds.flows), 30)
+
+    def test_utf8_byte_order_mark(self):
+        ds = self.load(self.write("traffic.csv", encoding="utf-8-sig"))
+        self.assertEqual(len(ds.flows), 30)
+
+    def test_palo_alto_field_names(self):
+        """The names in parentheses on Palo Alto's Traffic Log Fields page, as log stores keep them."""
+        h, _ = kit.paloalto_rows(self.SESSIONS)
+        names = {"Source address": "src", "Destination address": "dst", "Source Port": "sport",
+                 "Destination Port": "dport", "IP Protocol": "proto", "Bytes Received": "bytes_received",
+                 "Bytes Sent": "bytes_sent", "Start Time": "start", "Receive Time": "time_generated",
+                 "Application": "app", "Source Zone": "from", "Destination Zone": "to"}
+        ds = self.load(self.write("traffic.csv", header=[names.get(x, x) for x in h]))
+        self.assertEqual(len(ds.flows), 30)
+
+    def test_columns_in_another_order(self):
+        h, rows = kit.paloalto_rows(self.SESSIONS)
+        order = list(reversed(range(len(h))))
+        ds = self.load(self.write("traffic.csv", header=[h[i] for i in order],
+                                  rows=[[r[i] for i in order] for r in rows]))
+        self.assertEqual(len(ds.flows), 30)
+
+    def test_header_repeated_inside_the_file(self):
+        ds = self.load(self.write("traffic.csv", repeat_at=10))
+        self.assertEqual(len(ds.flows), 30)
+        self.assertEqual(self.stats(ds).dropped["header row repeated inside the file (exports joined together); "
+                                               "skipped"], 1)
+
+    def test_joined_export_with_another_column_order(self):
+        """The second export's header puts the columns in another order: its rows are read by it."""
+        h, rows = kit.paloalto_rows(self.SESSIONS)
+        order = list(reversed(range(len(h))))
+        path = self.path("traffic.csv")
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(h)
+            w.writerows(rows[:15])
+            w.writerow([h[i] for i in order])
+            w.writerows([[r[i] for i in order] for r in rows[15:]])
+        ds = self.load(path)
+        self.assertEqual(len(ds.flows), 30)
+
+    def test_total_bytes_only_is_explained(self):
+        h, rows = kit.paloalto_rows(self.SESSIONS)
+        keep = [i for i, x in enumerate(h) if x not in ("Bytes Received", "Bytes Sent")]
+        path = self.write("traffic.csv", header=[h[i] for i in keep], rows=[[r[i] for i in keep] for r in rows])
+        with self.assertRaises(MissingField) as cm:
+            self.load(path)
+        msg = str(cm.exception)
+        self.assertIn("no column for bytes received", msg)
+        self.assertIn("'Bytes' column is the bytes of both directions added up", msg)
+
+    def test_detected_without_the_usual_names(self):
+        from pentaiwatch.parsers import detect
+        h, _ = kit.paloalto_rows(self.SESSIONS)
+        names = {"Source address": "src", "Destination address": "dst"}
+        self.assertEqual(detect(self.write("x.csv", header=[names.get(x, x) for x in h], delim=";",
+                                           above=["title"])), "paloalto")
+        self.assertIsNone(detect(self.write("notes.csv", header=["name", "value"], rows=[["a", "b"]])))
+        binary = self.path("capture.bin")
+        with open(binary, "wb") as fh:
+            fh.write(bytes(range(256)) * 4)      # NUL bytes: Python 3.10's csv module raises on them
+        self.assertIsNone(detect(binary))

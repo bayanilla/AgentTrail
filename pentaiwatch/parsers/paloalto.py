@@ -10,6 +10,14 @@ Two layouts are read, plain or ``.gz``:
 * a CSV export with a header row (web interface, Panorama), matched by column NAME;
 * syslog lines without a header, matched by POSITION counted from the Type column.
 
+The header row of an export is looked for rather than assumed to be the first line: it is the
+first row, within the first HEADER_SCAN lines, that names both a source and a destination address
+column. So these all read: a title or blank lines above the header, a byte order mark, UTF-16
+(Excel's "Unicode Text"), quoted names, columns in any order or with extra columns, names in the
+web interface's spelling or as Palo Alto's field names (``src``, ``bytes_received``), and columns
+separated by commas, tabs, semicolons (Excel in many European locales) or bars. A header row met
+again further down (exports joined into one file) is skipped and its column order used from there.
+
 Each TRAFFIC row becomes one session whose time is its START time, found in this order:
 
 1. the start-time field                         -> start_method ``start_field``
@@ -39,11 +47,36 @@ WORDS = {"source": "the source address", "destination": "the destination address
          "bytes_received": "bytes received", "start": "the session start time", "end": "the log (end) time",
          "elapsed": "elapsed seconds", "packets_received": "packets received"}
 MAX_ELAPSED = 366 * 86400          # a longer "session" is a damaged value, not a session
+HEADER_SCAN = 50                   # lines looked at for the header row
+DELIMITERS = (",", "\t", ";", "|")
+NAMES = {",": "commas", "\t": "tabs", ";": "semicolons", "|": "bars"}
 
 
 def canon(name) -> str:
     """A column name as it is compared: lower case, letters and digits only."""
     return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def is_header(row: list[str], fields: dict[str, list[str]]) -> bool:
+    """True when ``row`` names both a source and a destination address column."""
+    seen = {canon(c) for c in row}
+    return all(any(canon(n) in seen for n in fields.get(k) or ()) for k in ("source", "destination"))
+
+
+def find_header(lines: list[str], fields: dict[str, list[str]]) -> tuple[str, int] | None:
+    """(delimiter, line number counted from 0) of the header row among the first lines of a file,
+    or None when no line is one."""
+    for n, line in enumerate(lines[:HEADER_SCAN]):
+        if not line.strip() or "\x00" in line:      # Python 3.10's csv refuses NUL; no header has one
+            continue
+        for delim in DELIMITERS:
+            try:
+                row = next(csv.reader([line.strip()], delimiter=delim), [])
+            except csv.Error:
+                continue
+            if delim in line and is_header(row, fields):
+                return delim, n
+    return None
 
 
 def _seconds(value) -> int | None:
@@ -164,9 +197,15 @@ def _require_columns(cols: dict[str, list[int]], header: list[str], opt: PaloAlt
     if "start" in missing:
         wanted += f", or {WORDS['end']} (looked for: {', '.join(opt.fields.get('end') or ['no name set'])})"
     shown = ", ".join(h.strip() for h in header if h.strip()) or "none"
+    have = {canon(h) for h in header}
+    hint = ""
+    if "bytes_received" in missing and "bytes" in have:
+        hint = (" Its 'Bytes' column is the bytes of both directions added up, so it cannot tell a probe "
+                "that got an answer from one that got none. Export the log again with the Bytes Received "
+                "column (in the firewall's Monitor > Logs > Traffic view, add the column, then export).")
     raise MissingField(
-        f"this Palo Alto export has no column for {wanted}. Its columns are: {shown}. "
-        "Put the right column name under paloalto.fields in pentaiwatch.json.")
+        f"this Palo Alto export has no column for {wanted}. Its columns are: {shown}.{hint} "
+        "If the export names the column differently, put its name under paloalto.fields in pentaiwatch.json.")
 
 
 def _require_positions(opt: PaloAlto) -> None:
@@ -187,21 +226,42 @@ def parse(path: str, stats: ParseStats, options: PaloAlto | None = None):
     stats.note("firewall times are read as UTC")
     res = _Resolver(stats, opt)
     with open_text(path, newline="") as fh:
-        first = fh.readline()
-        while first and not first.strip():
-            first = fh.readline()
+        head = [fh.readline() for _ in range(HEADER_SCAN)]
         fh.seek(0)
+        found = find_header(head, opt.fields)
+        first = next((line for line in head if line.strip()), "")
         first_row = next(csv.reader([first.strip()]), [])
-        if any(c.strip().upper() in LOG_TYPES for c in first_row):
+        if found:
+            yield from _header_csv(fh, stats, opt, res, found[0])
+        elif any(c.strip().upper() in LOG_TYPES for c in first_row):
             yield from _syslog_lines(fh, stats, opt, res)
         else:
-            yield from _header_csv(fh, stats, opt, res)
+            # Neither: read the first row as the header, so the message names the columns it has.
+            yield from _header_csv(fh, stats, opt, res, ",", search=False)
     res.finish()
 
 
-def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver):
-    reader = csv.reader(fh)
-    header = next((row for row in reader if any(c.strip() for c in row)), [])
+def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver, delim: str, search: bool = True):
+    reader = csv.reader(fh, delimiter=delim)
+    above = 0
+    header: list[str] = []
+    for cells in reader if search else ():
+        if not any(c.strip() for c in cells):
+            continue
+        if is_header(cells, opt.fields):
+            header = cells
+            break
+        above += 1
+        if above > HEADER_SCAN:
+            break
+    if not header:                       # no header row at all: the first row stands in for it
+        fh.seek(0)
+        reader = csv.reader(fh, delimiter=delim)
+        header, above = next((c for c in reader if any(x.strip() for x in c)), []), 0
+    if above:
+        stats.note(f"{above} line(s) above the header row were skipped (a title or notes)")
+    if delim != ",":
+        stats.note(f"columns are separated by {NAMES[delim]}")
     cols = _columns(header, opt.fields)
     row: list[str] = []
 
@@ -213,6 +273,12 @@ def _header_csv(fh, stats: ParseStats, opt: PaloAlto, res: _Resolver):
     checked = False
     for row in reader:
         if not any(c.strip() for c in row):
+            continue
+        if not clean_ip(get("source")) and is_header(row, opt.fields):
+            # the header again: exports joined into one file. Its column order counts from here on.
+            stats.drop("header row repeated inside the file (exports joined together); skipped")
+            if [canon(c) for c in row] != [canon(c) for c in header]:
+                header, cols, checked = row, _columns(row, opt.fields), False
             continue
         stats.read += 1
         kind = (get("type") or "TRAFFIC").strip().upper()
