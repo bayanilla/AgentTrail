@@ -171,8 +171,13 @@ def _recon_line(st: dict) -> str:
     if not r.get("check"):
         return "- Recon: not checked (recon.check is off)."
     sets = "; ".join(f"{label} ({', '.join(str(p) for p in ports)})" for label, ports in r.get("starter_sets", {}).items())
+    files = "; ".join(f"{label} ({', '.join(paths)})" for label, paths in r.get("recon_files", {}).items())
     return (f"- Recon: a source whose first {r['opener_seconds']:g} seconds on a host tried every port of a starter "
-            f"set, and at most {r['max_extra_ports']} other(s), is listed: {sets or 'no sets'}.")
+            f"set, and at most {r['max_extra_ports']} other(s), is listed: {sets or 'no sets'}. With Zeek's http.log: "
+            f"{r['min_recon_files']}+ kinds of recon file asked of one host ({files or 'none'}); "
+            f"{r['discovery_min_requests']:,}+ requests to one host in an hour with "
+            f"{r['discovery_min_missing_share']:.0%}+ not found; the front page of {r['root_probe_min_hosts']}+ hosts "
+            "in an hour.")
 
 
 def _read_from(files: list[dict]) -> str:

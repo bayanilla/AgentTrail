@@ -35,16 +35,44 @@ def recon_sessions() -> list[dict]:
     return rows
 
 
+FILES, FUZZ, ENRICH, CRAWLER = "198.51.100.160", "198.51.100.161", "198.51.100.162", "198.51.100.163"
+WEB = "10.10.1.10"
+
+
+def http(ts, src, dst, uri="/", ua="curl/8.5.0", status=200, method="GET"):
+    row = kit.http_row(ts, src, dst, ua, uri=uri)
+    row[kit.HTTP_FIELDS.index("method")] = method
+    row[kit.HTTP_FIELDS.index("status_code")] = status
+    return row
+
+
+def web_rows() -> list[list]:
+    rows = [http(T + i, FILES, WEB, uri) for i, uri in enumerate(
+        ["/robots.txt", "/.well-known/security.txt", "/.well-known/openid-configuration?x=1", "/GraphQL/", "/openapi.json"])]
+    rows += [http(T + 100 + i * 0.05, FUZZ, WEB, f"/guess{i}", ua="Fuzz Faster U Fool v2.1.0", status=404) for i in range(300)]
+    rows += [http(T + 120 + i, FUZZ, WEB, "/admin", status=200) for i in range(20)]
+    rows += [http(T + 400 + i * 2, ENRICH, h, "/", ua="Go-http-client/1.1") for i, h in enumerate(sample.HOSTS[:12])]
+    # a search engine: robots.txt and the sitemap only, a front page or two, and busy but mostly found
+    rows += [http(T + 600, CRAWLER, WEB, "/robots.txt"), http(T + 601, CRAWLER, WEB, "/sitemap.xml")]
+    rows += [http(T + 700 + i, CRAWLER, WEB, f"/page{i % 40}", status=404 if i % 3 == 0 else 200) for i in range(400)]
+    rows += [http(T + 800 + i, CRAWLER, h, "/") for i, h in enumerate(sample.HOSTS[:4])]
+    # an internal client doing the same as the prober is not an outside source: left out
+    rows += [http(T + 900 + i, "10.10.2.40", h, "/", ua="Go-http-client/1.1") for i, h in enumerate(sample.HOSTS[:12])]
+    return rows
+
+
 class Recon(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def analyze(self, sessions, zeek=True, firewall=False, settings=None):
+    def analyze(self, sessions, zeek=True, firewall=False, settings=None, http_log=None):
         src = os.path.join(self.tmp.name, f"in{len(os.listdir(self.tmp.name))}")
         os.makedirs(src)
         if zeek:
             kit.write_zeek_conn(os.path.join(src, "conn.log"), sessions)
+        if http_log is not None:
+            kit.write_zeek_log(os.path.join(src, "http.log"), "http", kit.HTTP_FIELDS, kit.HTTP_TYPES, http_log)
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings is not None:
@@ -101,9 +129,44 @@ class Recon(unittest.TestCase):
         self.assertEqual(r["also"], "finding")
         self.assertIn("a finding below", md)
 
+    def test_web_recon_from_http_log(self):
+        _, det, md = self.analyze(sample.sessions(), http_log=web_rows())
+        got = {r["source"]: {g["kind"]: g for g in r["signs"]} for r in det["recon"]}
+        self.assertEqual(sorted(got), sorted([FILES, FUZZ, ENRICH]))
+        f = got[FILES]["recon_files"]
+        self.assertEqual((f["label"], f["hosts"], f["events"]), ("5 kinds of recon file", [WEB], 5))
+        self.assertIn("/graphql", f["detail"])
+        c = got[FUZZ]["content_discovery"]
+        self.assertEqual((c["events"], c["hosts"]), (320, [WEB]))
+        self.assertIn("94% answered not found", c["detail"])
+        p = got[ENRICH]["front_pages"]
+        self.assertEqual(p["hosts_total"], 12)
+        self.assertIn("Go-http-client is the default of ARTEX's enrichment probe", p["detail"])
+        cov = {c["detector"]: c["status"] for c in det["coverage"]}
+        self.assertEqual(cov["Recon: web recon files, path guessing and front-page probing"], "checked")
+        self.assertIn("**Path guessing**", md)
+
+    def test_web_recon_without_http_log_or_with_the_check_off(self):
+        _, det, _ = self.analyze(sample.sessions())
+        cov = {c["detector"]: c["status"] for c in det["coverage"]}
+        self.assertEqual(cov["Recon: web recon files, path guessing and front-page probing"], "not checked")
+        _, det, _ = self.analyze(sample.sessions(), http_log=web_rows(), settings={"recon": {"check": False}})
+        self.assertEqual(det["recon"], [])
+        # the web settings' own matches still work with recon off, and recon works with web off
+        _, det, _ = self.analyze(sample.sessions(), http_log=web_rows(), settings={"web": {"check": False}})
+        self.assertEqual(len(det["recon"]), 3)
+        self.assertEqual(det["tool_clients"], [])
+
+    def test_web_recon_thresholds_are_settings(self):
+        _, det, _ = self.analyze(sample.sessions(), http_log=web_rows(),
+                                 settings={"recon": {"min_recon_files": 2, "root_probe_min_hosts": 4,
+                                                     "discovery_min_missing_share": 0.3}})
+        self.assertIn(CRAWLER, {r["source"] for r in det["recon"]})
+
     def test_bad_settings_are_refused(self):
         for bad in ({"opener_seconds": 0}, {"max_extra_ports": -1}, {"starter_sets": {"x": [80]}},
-                    {"starter_sets": {"x": [80, 70000]}}):
+                    {"starter_sets": {"x": [80, 70000]}}, {"recon_files": {"x": ["robots.txt"]}},
+                    {"discovery_min_missing_share": 0}, {"root_probe_min_hosts": 0}):
             with self.subTest(bad=bad):
                 cfg = config.Config()
                 with self.assertRaises(UserError):

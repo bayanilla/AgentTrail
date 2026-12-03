@@ -428,6 +428,20 @@ names the files and dates). None of the tools was run and nothing was copied fro
   tried every port of a set, and at most `max_extra_ports` (2) others, is listed with the set's name.
   A source that tries far more than that on a host is a sweep, which the rest of the report scores.
 
+With Zeek's `http.log` beside the `conn.log` (plain HTTP only; it does not see inside TLS):
+
+- **Recon files.** The tools' web recon first reads what a site says about itself: robots.txt and
+  the sitemap, security.txt, OpenID or OAuth metadata, a GraphQL endpoint, an API description
+  (`recon_files`). An outside source that asked one host for `min_recon_files` (3) or more kinds of
+  them is listed. A search engine reads robots.txt and the sitemap, which are one kind here.
+- **Path guessing.** `discovery_min_requests` (200) or more requests to one host in one clock hour,
+  `discovery_min_missing_share` (60%) or more of them answered 404, as ffuf, gobuster or katana give.
+  All four tools ship one of these.
+- **Front-page probing.** One outside source reading the front page (`GET /`) of
+  `root_probe_min_hosts` (10) or more of your hosts in one clock hour, to learn what each one is.
+  The client name each request started its user agent with is listed: `Go-http-client` is what
+  ARTEX's enrichment probe sends unless the operator sets one, and `norma` is ARTEX's page fetcher.
+
 Recon is seen, not an attack: a person typing the same nmap command looks the same. A recon sign
 never flags a source and never turns a lead into a flag. The section says when the same address is
 also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
@@ -607,7 +621,18 @@ first is used, a warning names the others, and `--config` settles it.
       "Quick web and SSH check (Strix, Decepticon)": [22, 80, 443, 8080, 8443],
       "Host discovery probes (Strix)": [22, 80, 443, 445, 3389],
       "Windows and SSH service check (Strix)": [22, 80, 443, 445, 3389, 5985, 5986]
-    }
+    },
+    "recon_files": {
+      "robots.txt or sitemap": ["/robots.txt", "/sitemap.xml"],
+      "security.txt": ["/.well-known/security.txt", "/security.txt"],
+      "OpenID or OAuth metadata": ["/.well-known/openid-configuration", "/.well-known/oauth-authorization-server", "/.well-known/jwks.json"],
+      "GraphQL endpoint": ["/graphql", "/v1/graphql", "/api/graphql"],
+      "API description": ["/openapi.json", "/swagger.json", "/v2/api-docs", "/v3/api-docs", "/swagger-ui.html"]
+    },
+    "min_recon_files": 3,
+    "discovery_min_requests": 200,
+    "discovery_min_missing_share": 0.6,
+    "root_probe_min_hosts": 10
   },
   "targets": {
     "Edge device admin or VPN": [541, 4443, 8443, 9443, 10443],

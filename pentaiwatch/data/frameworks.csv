@@ -31,3 +31,6 @@ outbound,attack,T1571,Non-Standard Port,Command and Control,possible,An internal
 outbound,atlas,AML.T0072,Cyber Communication Channel,Command and Control,possible,An internal host opened a session to published attacker infrastructure or to a tool's own port
 recon_ports,attack,T1595.001,Scanning IP Blocks,Reconnaissance,direct,The source tried a small fixed set of ports on each host it reached first
 recon_ports,atlas,AML.T0116,Autonomous Reconnaissance,Reconnaissance,possible,The set is the one the agentic tools' recon instructions give the agent. A person running the same command looks the same
+recon_web,attack,T1595.003,Wordlist Scanning,Reconnaissance,direct,Path guessing: hundreds of requests to one host in an hour and most of them not found
+recon_web,attack,T1594,Search Victim-Owned Websites,Reconnaissance,possible,Recon files and front pages read to learn what each site is and runs
+recon_web,atlas,AML.T0116,Autonomous Reconnaissance,Reconnaissance,possible,The files and steps are the ones the agentic tools' web recon takes first. A person or a plain scanner can take them too

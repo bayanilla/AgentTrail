@@ -9,6 +9,7 @@ from .config import Config
 from .detect import detect
 from .errors import UserError
 from .load import load
+from .parsers.zeek import ZeekOptions
 from .report import write_all
 
 # Version of the results.json layout. Raise it when a field changes meaning or shape.
@@ -148,7 +149,9 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
         for warning in budget.warnings:
             print(f"warning: {warning}", file=sys.stderr)
         ds = load(logs, workdir=workdir, skew_seconds=cfg.dedup_skew_seconds, budget=budget,
-                  options={"paloalto": cfg.paloalto, **({"zeek": cfg.web} if cfg.web.check else {})})
+                  options={"paloalto": cfg.paloalto, **({"zeek": ZeekOptions(
+                      web=cfg.web if cfg.web.check else None, recon=cfg.recon if cfg.recon.check else None)}
+                      if cfg.web.check or cfg.recon.check else {})})
         try:
             if not ds.flows:
                 raise UserError("No sessions could be read from the input. PentAIWatch needs Zeek conn.log "
