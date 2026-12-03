@@ -811,7 +811,8 @@ def markdown(res: dict) -> str:
         lines += ["## Warnings", ""] + [f"- {w}" for w in res["warnings"]] + [""]
     lines += ["## Input files", "", "| File | Format | Records read | Kept | Notes |", "|---|---|---|---|---|"]
     for s in res["inputs"]:
-        dropped = [f"{n:,} dropped: {why}" for why, n in s["dropped"].items()]
+        at = s.get("dropped_lines") or {}
+        dropped = [f"{n:,} dropped: {why}{_at_lines(at.get(why))}" for why, n in s["dropped"].items()]
         lines.append(f"| {s['file']} | {s['format']} | {s['read']:,} | {s['kept']:,} | "
                      f"{'; '.join(s['notes'] + dropped)} |")
     dup = res["duplicates_removed"]
@@ -975,3 +976,10 @@ def write_all(res: dict, outdir: str) -> dict[str, str]:
         with open(paths[name], "w", encoding="utf-8") as fh:
             fh.write(text)
     return paths
+
+
+def _at_lines(lines) -> str:
+    """The rows a reason applied to, as " (line 4)" or " (e.g. lines 4, 9, 12)"."""
+    if not lines:
+        return ""
+    return f" ({'line' if len(lines) == 1 else 'e.g. lines'} {', '.join(f'{n:,}' for n in lines)})"

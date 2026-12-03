@@ -155,6 +155,12 @@ def _web_hits(rec: dict, stream: str, matcher, stats: ParseStats):
                      text=name[:MAX_WEB_TEXT])
 
 
+NO_FIELDS = ("no #fields header line above the row: Zeek's TSV rows cannot be read without the # lines "
+             "at the top of the log (were they cut off, or is this a part of a larger log?)")
+NO_FIELDS_SPLIT = ("the #fields line is not separated by the #separator character (tabs turned into "
+                   "spaces by an editor or a copy and paste?)")
+
+
 def _decode_separator(value: str) -> str:
     try:
         return value.encode("utf-8").decode("unicode_escape")
@@ -234,8 +240,10 @@ def parse(path: str, stats: ParseStats, web=None):
     generic_streams: set[str] = set()
     with open_text(path) as fh:
         is_array = fh.read(64).lstrip().startswith("[")
+    fields_unsplit = False                   # a #fields line without the separator in it
     with open_text(path) as fh:
-        for line in (_json_array(fh) if is_array else fh):
+        for n, line in enumerate(_json_array(fh) if is_array else fh, 1):
+            stats.line = 0 if is_array else n
             if isinstance(line, dict):       # one record of a Zui/Brim JSON export
                 stats.read += 1
                 rec = _flatten(line)
@@ -251,6 +259,8 @@ def parse(path: str, stats: ParseStats, web=None):
                 if line.startswith("#"):
                     if line.startswith("#separator "):
                         sep = _decode_separator(line.split(" ", 1)[1]) or sep     # an empty one is unusable
+                    elif line.startswith("#fields") and sep not in line:
+                        fields_unsplit = True
                     elif sep in line:
                         key, value = line.split(sep, 1)
                         if key == "#fields":
@@ -273,17 +283,18 @@ def parse(path: str, stats: ParseStats, web=None):
                         if not isinstance(rec, dict):
                             raise ValueError
                     except (json.JSONDecodeError, ValueError):
-                        stats.drop("malformed JSON")
+                        stats.drop("not a valid JSON record (cut short, or two records on one line?)")
                         continue
                     rec = _flatten(rec)
                     row_stream = str(rec.get("_path") or stream)
                 else:
                     if fields is None:
-                        stats.drop("no #fields header")
+                        stats.drop(NO_FIELDS_SPLIT if fields_unsplit else NO_FIELDS)
                         continue
                     vals = line.split(sep)
                     if len(vals) != len(fields):
-                        stats.drop("column count mismatch")
+                        stats.drop(f"row has {'more' if len(vals) > len(fields) else 'fewer'} columns than "
+                                   f"the {len(fields)} the #fields line names (cut short, or edited?)")
                         continue
                     row_types = types if types and len(types) == len(fields) else ["string"] * len(fields)
                     rec = {k: _typed_value(v, kind, set_sep, empty, unset)

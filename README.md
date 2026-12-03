@@ -679,6 +679,28 @@ recorded the same session, Zeek's start time is used, whatever the export has.
 destination port, protocol, action, bytes received, or any time stops the run with a message that
 names the file, what is missing and the columns the file does have.
 
+## When a log cannot be read
+
+PentAIWatch never scores a damaged file as if it were clean. What it does instead:
+
+- **A field the detection needs is missing** (a Palo Alto export without Bytes Received, a Zeek
+  conn.log without conn_state): the run stops and the message names the file, the field, the
+  names it looked for and the columns the file does have.
+- **A row cannot be read**: it is left out and counted, with the line numbers of the first three
+  such rows, in the report's input table and in `inputs[].dropped_lines` in results.json. Palo
+  Alto rows with a field too many (usually a comma inside a value that is not in quotes) or cut
+  short, syslog lines with no TRAFFIC or THREAT field, Zeek rows with more or fewer columns than
+  the `#fields` line, and JSON lines that are not a whole record are named as such.
+- **A file gives nothing, or loses more than 10% of its rows** to damage: a warning names the file,
+  the reasons and the lines. Rows left out on purpose (session-start records, other log types,
+  Zeek bookkeeping logs) do not count.
+- **A file is neither log**: it is left out and the input table says why: empty, not text, a
+  `.gz` name on a file that is not compressed, or what a Zeek and a Palo Alto log would have
+  looked like. A Zeek TSV log whose `#` lines were cut off, or whose `#fields` line had its tabs
+  turned into spaces, is called out.
+- **A `.gz` file ends early** (an incomplete copy): the sessions before the break are kept and the
+  input table says where it broke.
+
 ## Security notes
 
 PentAIWatch reads logs that an outsider's traffic helped to write, and it is meant to run on an

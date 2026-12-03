@@ -30,9 +30,40 @@ LIMITATIONS = [
 
 def _why_empty(stats: list) -> str:
     """What the files said about themselves when no session came out of any of them."""
-    reasons = [f"{s.file}: {why} ({n:,} rows)" for s in stats for why, n in s.dropped.most_common(2)]
+    reasons = [f"{s.file}: {why} ({n:,} rows{_lines(s, why)})" for s in stats for why, n in s.dropped.most_common(2)]
+    reasons += [f"{s.file}: {note}" for s in stats for note in s.notes if note.startswith("left out:")]
     reasons += [f"{s.file}: {note}" for s in stats for note in s.notes if "could not be parsed" in note]
     return " What was read: " + "; ".join(reasons[:6]) + "." if reasons else ""
+
+
+def _lines(s, why: str) -> str:
+    at = s.lines.get(why) or []
+    return f", line {at[0]:,}" if len(at) == 1 else f", e.g. lines {', '.join(f'{n:,}' for n in at)}" if at else ""
+
+
+# Rows left out by design, not because the file is damaged or laid out in a way PentAIWatch misreads.
+EXPECTED_DROPS = ("session-start record", "log type not used", "Zeek bookkeeping log", "header row repeated",
+                  "conn record missing connection fields")
+DAMAGED_SHARE = 0.1          # warn when more than this share of a file's rows could not be read
+
+
+def input_warnings(stats: list) -> list[str]:
+    """A warning for each file that held rows but gave nothing, or lost many rows to damage."""
+    out = []
+    for s in stats:
+        if s.fmt == "unknown" or not s.read:
+            continue
+        bad = [(why, n) for why, n in s.dropped.most_common() if not any(e in why for e in EXPECTED_DROPS)]
+        lost = sum(n for _, n in bad)
+        if not lost:
+            continue
+        top = "; ".join(f"{s.reason(why)}: {n:,}" for why, n in bad[:3])
+        if s.kept == 0:
+            out.append(f"{s.file}: none of its {s.read:,} rows could be used. {top}.")
+        elif lost > s.read * DAMAGED_SHARE:
+            out.append(f"{s.file}: {lost:,} of {s.read:,} rows ({lost / s.read:.0%}) could not be read and were "
+                       f"left out, so results from this file may be incomplete. {top}.")
+    return out
 
 
 def input_files(paths: list[str], outdir: str) -> list[str]:
@@ -123,11 +154,12 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
                 raise UserError("No sessions could be read from the input. PentAIWatch needs Zeek conn.log "
                                 "(TSV or JSON) or Palo Alto traffic logs (CSV export or syslog lines), "
                                 "plain or .gz." + _why_empty(ds.stats))
-            warnings = list(setup)
+            warnings = list(setup) + input_warnings(ds.stats)
             unknown = [s.file for s in ds.stats if s.fmt == "unknown"]
             if unknown:
                 warnings.append(f"{len(unknown)} file(s) are neither Zeek nor Palo Alto logs and were left out: "
-                                + ", ".join(unknown[:5]) + (" and more" if len(unknown) > 5 else "") + ".")
+                                + ", ".join(unknown[:5]) + (" and more" if len(unknown) > 5 else "")
+                                + ". The input table says why for each.")
             scene = explore.empty()
             # the Explorer's picture is read while the scoring tables exist
             detection = detect(ds.flow_con(), cfg,
@@ -137,7 +169,8 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
                 "tool": {"name": "PentAIWatch", "version": __version__},
                 "report": details.clean((report or {}).get("name"), (report or {}).get("description")),
                 "inputs": [{"file": s.file, "format": s.fmt, "read": s.read, "kept": s.kept,
-                            "dropped": dict(s.dropped), "notes": list(s.notes)} for s in ds.stats],
+                            "dropped": dict(s.dropped), "dropped_lines": dict(s.lines),
+                            "notes": list(s.notes)} for s in ds.stats],
                 "log_sources": ds.sensors,
                 "sessions": len(ds.flows),
                 "duplicates_removed": {"exact": ds.duplicate_flows, "seen_by_two_sensors": ds.cross_sensor_duplicates},

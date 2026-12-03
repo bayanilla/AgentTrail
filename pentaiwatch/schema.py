@@ -103,9 +103,25 @@ class ParseStats:
     dropped: Counter = field(default_factory=Counter)
     notes: list[str] = field(default_factory=list)
     web_rows: Counter = field(default_factory=Counter)   # Zeek http/dns/ssl records checked, by stream
+    # The first few line numbers of the rows left out for each reason, so the person can find them.
+    lines: dict[str, list[int]] = field(default_factory=dict)
+    line: int = 0                # the line being read (set by the reader; 0 when not known)
+
+    EXAMPLE_LINES = 3
 
     def drop(self, reason: str):
         self.dropped[reason] += 1
+        if self.line:
+            seen = self.lines.setdefault(reason, [])
+            if len(seen) < self.EXAMPLE_LINES:
+                seen.append(self.line)
+
+    def reason(self, why: str) -> str:
+        """A drop reason with the lines it happened on, for messages: "... (e.g. lines 4, 9)"."""
+        at = self.lines.get(why) or []
+        if not at:
+            return why
+        return f"{why} ({'line' if len(at) == 1 else 'e.g. lines'} {', '.join(f'{n:,}' for n in at)})"
 
     def note(self, msg: str):
         if msg not in self.notes:

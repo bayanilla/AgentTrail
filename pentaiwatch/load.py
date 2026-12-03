@@ -4,7 +4,10 @@ Taken from VulnScope MAX (vulnflow/normalize.py), trimmed to sessions and IPS al
 """
 from __future__ import annotations
 
+import csv
+import gzip
 import os
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
@@ -12,7 +15,7 @@ from multiprocessing import get_context
 
 from . import resources
 from .errors import MissingField, UserError
-from .parsers import FORMATS, detect
+from .parsers import FORMATS, detect, why_unknown
 from .schema import Flow, ParseStats, ThreatEvent, WebHit
 from .store import DEFAULT_BATCH, DEFAULT_SKEW_SECONDS, FlowView, PartWriter, Store
 
@@ -75,7 +78,7 @@ def _load(store, paths, overrides, skew_seconds, batch_size, options) -> Dataset
         fmt = overrides.get(path) or overrides.get(name) or detect(path, getattr(options.get("paloalto"), "fields", None))
         if fmt is None:
             skipped = ParseStats(file=name, fmt="unknown")
-            skipped.note("not a Zeek or Palo Alto log; left out")
+            skipped.note(f"left out: {why_unknown(path)}")
             ds.stats.append(skipped)
             continue
         if fmt not in FORMATS:
@@ -165,6 +168,20 @@ def _parse_all(jobs: list, budget):
         pool.shutdown(wait=True, cancel_futures=True)
 
 
+def _explain_read_error(exc: Exception, line: int) -> str:
+    """What went wrong reading a file, in words for the person."""
+    at = f" at line {line:,}" if line else ""
+    if isinstance(exc, EOFError):
+        return f"the .gz file ends early{at} (an incomplete copy or download?)"
+    if isinstance(exc, gzip.BadGzipFile):
+        return "the name ends in .gz but the file is not gzip-compressed, or is damaged"
+    if isinstance(exc, zlib.error):
+        return f"the .gz file is damaged{at} ({exc})"
+    if isinstance(exc, csv.Error):
+        return f"a row could not be split into fields{at} ({exc})"
+    return f"{exc}{at}"
+
+
 def parse_file(job):
     """Parse one input file (in a worker process or the main one). Sessions are written to Parquet
     in the run's working directory; IPS/IDS alerts, which are few, are returned.
@@ -202,7 +219,7 @@ def parse_file(job):
             if resources.explain(exc, None) is not None:
                 raise                    # out of memory or disk: stop, don't report a "broken file"
             # Records parsed before the error (e.g. a truncated .gz) are kept.
-            stats.note(f"file could not be parsed: {exc}"
+            stats.note(f"file could not be parsed: {_explain_read_error(exc, stats.line)}"
                        + (f" (kept {kept} record(s) read before the error)" if kept else ""))
         writer.close()
     except MissingField:
