@@ -11,8 +11,8 @@ import random
 import tempfile
 import unittest
 
-from pentaiwatch.pipeline import run
-from pentaiwatch.web.jobs import summary
+from spotter.pipeline import run
+from spotter.web.jobs import summary
 from tests import kit, sample
 from tests.test_steady import BRUTE, FORTI, brute
 
@@ -65,7 +65,7 @@ class Leads(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions, **pa)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:
@@ -201,7 +201,7 @@ class Leads(unittest.TestCase):
         import io
         from contextlib import redirect_stderr, redirect_stdout
 
-        from pentaiwatch.cli import main
+        from spotter.cli import main
         src = os.path.join(self.tmp.name, "cli")
         os.makedirs(src)
         kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions() + health_check(start=40000))

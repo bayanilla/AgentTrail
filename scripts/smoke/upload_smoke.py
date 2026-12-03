@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser check for the upload page (python -m pentaiwatch serve).
+"""Browser check for the upload page (python -m spotter serve).
 
 Starts the upload page on a free loopback port with a fresh runs folder, writes the tests' sample logs, and
 in headless Chromium:
@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from pentaiwatch.web.server import make_handler  # noqa: E402
+from spotter.web.server import make_handler  # noqa: E402
 from tests import kit, sample  # noqa: E402
 
 failures: list[str] = []

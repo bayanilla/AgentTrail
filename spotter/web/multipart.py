@@ -4,7 +4,7 @@ vulnflow/multipart.py).
 Uploaded files are written to disk in fixed-size chunks as they arrive, so memory use stays flat
 however large the logs are. Small text fields are kept in memory up to a cap. The one change from
 MAX: where each file goes is decided by ``place(index, filename)``, which returns the full path, so
-an uploaded folder can keep its layout and its file names (PentAIWatch finds pentaiwatch.json,
+an uploaded folder can keep its layout and its file names (PentAIWatch finds spotter.json,
 network_map.csv and known_scanners.csv by name).
 """
 from __future__ import annotations

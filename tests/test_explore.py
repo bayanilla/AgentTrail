@@ -11,11 +11,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from pentaiwatch import explore, report
-from pentaiwatch.config import Config
-from pentaiwatch.detect import detect
-from pentaiwatch.load import load
-from pentaiwatch.pipeline import run
+from spotter import explore, report
+from spotter.config import Config
+from spotter.detect import detect
+from spotter.load import load
+from spotter.pipeline import run
 from tests import kit, sample
 
 MAP = "cidr,name,type\n10.10.1.0/24,DMZ,on-prem\n10.10.2.0/24,Servers,on-prem\n"

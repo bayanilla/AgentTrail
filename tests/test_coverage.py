@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
-from pentaiwatch.cli import main
-from pentaiwatch.pipeline import run
+from spotter.cli import main
+from spotter.pipeline import run
 from tests import kit, sample
 
 TIMING_A = "Timing pattern a: burst and pause"

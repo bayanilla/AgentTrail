@@ -7,10 +7,10 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch.config import Config
-from pentaiwatch.errors import UserError
-from pentaiwatch.load import load
-from pentaiwatch.pipeline import input_warnings, run
+from spotter.config import Config
+from spotter.errors import UserError
+from spotter.load import load
+from spotter.pipeline import input_warnings, run
 from tests import kit
 
 SESSIONS = [kit.session(1_700_000_000 + i * 5, "203.0.113.9", f"10.0.0.{i % 20 + 1}", 22 + i % 5,
@@ -171,7 +171,7 @@ class UnknownFileTests(Base):
 
 class WarningTests(unittest.TestCase):
     def test_damaged_share_and_nothing_kept(self):
-        from pentaiwatch.schema import ParseStats
+        from spotter.schema import ParseStats
         a = ParseStats(file="a.csv", fmt="paloalto", read=100, kept=60)
         for n in range(40):
             a.line = n + 2

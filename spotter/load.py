@@ -124,14 +124,14 @@ PARALLEL_MIN_BYTES = 64 * 1024 * 1024
 def parse_workers(jobs: list, budget: resources.Budget | None) -> int:
     """How many processes parse files at once: one per CPU, at most one per input file and one
     per GiB of the analysis' memory ceiling (each worker holds about half a GiB at peak).
-    PENTAIWATCH_PARSE_WORKERS overrides it (1 parses everything in the main process). Small inputs
+    SPOTTER_PARSE_WORKERS overrides it (1 parses everything in the main process). Small inputs
     are parsed in the main process unless the variable is set."""
-    raw = os.environ.get("PENTAIWATCH_PARSE_WORKERS", "").strip()
+    raw = os.environ.get("SPOTTER_PARSE_WORKERS", "").strip()
     if raw:
         try:
             return max(1, min(int(raw), len(jobs)))
         except ValueError:
-            raise UserError(f"PENTAIWATCH_PARSE_WORKERS must be a whole number, not '{raw}'.") from None
+            raise UserError(f"SPOTTER_PARSE_WORKERS must be a whole number, not '{raw}'.") from None
     size = 0
     for job in jobs:
         try:
@@ -163,7 +163,7 @@ def _parse_all(jobs: list, budget):
     except BrokenProcessPool:
         raise resources.ResourceError(
             "A file-parsing process stopped unexpectedly, most likely because the machine ran out of "
-            "memory. Set PENTAIWATCH_PARSE_WORKERS to a lower number (1 parses one file at a time).") from None
+            "memory. Set SPOTTER_PARSE_WORKERS to a lower number (1 parses one file at a time).") from None
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
 

@@ -1,6 +1,6 @@
 """Every setting of the detection, with its default, and the optional JSON file that changes them.
 
-A file named ``pentaiwatch.json`` in an input folder is used automatically (it is not read as a
+A file named ``spotter.json`` in an input folder is used automatically (it is not read as a
 log), or pass one with ``--config``. It only needs the settings you want to change:
 
     {
@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 
 from .errors import UserError
 
-FILENAME = "pentaiwatch.json"
+FILENAME = "spotter.json"
+OLD_FILENAMES = ("pentaiwatch.json",)   # the name from before the rename to Spotter, still read
 DEFAULT_INTERNAL_NETS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]      # RFC 1918
 
 
@@ -482,7 +483,7 @@ class Config:
     known_bad: list[dict] = field(default_factory=list, metadata={"runtime": True})
 
     def settings(self) -> dict:
-        """The settings as plain data (what a pentaiwatch.json may hold), for results.json."""
+        """The settings as plain data (what a spotter.json may hold), for results.json."""
         out = dataclasses.asdict(self)
         for f in dataclasses.fields(self):
             if f.metadata.get("runtime"):
@@ -491,7 +492,7 @@ class Config:
 
 
 def is_config_file(path: str) -> bool:
-    return os.path.basename(path).lower() == FILENAME
+    return os.path.basename(path).lower() in (FILENAME, *OLD_FILENAMES)
 
 
 def read(path: str) -> Config:

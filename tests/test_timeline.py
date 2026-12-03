@@ -8,9 +8,9 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from pentaiwatch import explore, report
-from pentaiwatch.config import Config
-from pentaiwatch.pipeline import run
+from spotter import explore, report
+from spotter.config import Config
+from spotter.pipeline import run
 from tests import kit, sample
 from tests.test_timing import fired, pace
 
@@ -86,7 +86,7 @@ class Base(unittest.TestCase):
         with open(os.path.join(src, "network_map.csv"), "w", encoding="utf-8") as fh:
             fh.write(MAP)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 fh.write(settings)
         res, paths = run([src], out, workdir=self.dir)
         with open(paths[explore.FILENAME], encoding="utf-8") as fh:

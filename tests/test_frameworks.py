@@ -5,9 +5,9 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import frameworks
-from pentaiwatch.config import Config
-from pentaiwatch.pipeline import run
+from spotter import frameworks
+from spotter.config import Config
+from spotter.pipeline import run
 from tests import kit, sample
 
 
@@ -21,7 +21,7 @@ class Frameworks(unittest.TestCase):
         os.makedirs(src)
         kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions())
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         res, paths = run([src], os.path.join(src, "out"))
         with open(paths["report.md"], encoding="utf-8") as fh:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild pentaiwatch/data/known_bad.csv, the bundled list of published attacker addresses.
+"""Rebuild spotter/data/known_bad.csv, the bundled list of published attacker addresses.
 
 Sources:
   * SecureDataSolutions/artex-hunting-pack, iocs.csv (MIT licence): every ipv4 and ipv4_range row.
@@ -25,7 +25,7 @@ Sources:
 
 Usage:
   curl -sSLO https://raw.githubusercontent.com/SecureDataSolutions/artex-hunting-pack/main/iocs.csv
-  python scripts/known_bad/build.py iocs.csv > pentaiwatch/data/known_bad.csv
+  python scripts/known_bad/build.py iocs.csv > spotter/data/known_bad.csv
 
 Nothing here downloads anything; PentAIWatch itself never goes online.
 """

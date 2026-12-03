@@ -50,7 +50,7 @@ def _bind(host: str, port: int, handler, try_next: bool) -> ThreadingHTTPServer:
     raise SystemExit(f"Ports {port} to {port + PORT_TRIES - 1} are all in use; choose one with --port.")
 
 
-def serve(host: str = "127.0.0.1", port: int | None = None, data_dir: str = "pentaiwatch_runs",
+def serve(host: str = "127.0.0.1", port: int | None = None, data_dir: str = "spotter_runs",
           max_upload: int = MAX_UPLOAD, allow_remote: bool = False, open_browser: bool = False) -> None:
     """Serve the upload page until Ctrl+C. ``port`` None means DEFAULT_PORT, or the next free one."""
     remote = not is_loopback_host(host)

@@ -20,7 +20,7 @@ import shutil
 import tempfile
 import unittest
 
-from pentaiwatch.pipeline import run
+from spotter.pipeline import run
 from scripts.samples import build
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples")

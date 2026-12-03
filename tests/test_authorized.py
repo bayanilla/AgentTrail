@@ -9,11 +9,11 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 
-from pentaiwatch import scanners
-from pentaiwatch.cli import main
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
-from pentaiwatch.web.jobs import summary
+from spotter import scanners
+from spotter.cli import main
+from spotter.errors import UserError
+from spotter.pipeline import run
+from spotter.web.jobs import summary
 from tests import kit, sample
 from tests.test_leads import MONITOR, health_check
 

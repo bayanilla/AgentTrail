@@ -165,7 +165,7 @@ class Jobs:
             write_status(root, {"state": "running", "started": now(), "source": source, "files": len(files),
                                 "report": report or {}})
             self._live[run_id] = time.monotonic()
-        thread = threading.Thread(target=self._run, name=f"pentaiwatch-run-{run_id}", daemon=True,
+        thread = threading.Thread(target=self._run, name=f"spotter-run-{run_id}", daemon=True,
                                   args=(run_id, root, files, internal_nets, report, run or pipeline.run))
         thread.start()
 

@@ -8,14 +8,14 @@ import unittest
 from dataclasses import asdict
 from datetime import datetime, timezone
 
-import pentaiwatch.detect as detector
-from pentaiwatch import config, report
-from pentaiwatch.config import Config
-from pentaiwatch.detect import LEVEL_1, TIER_0, detect
-from pentaiwatch.errors import MissingField, UserError
-from pentaiwatch.load import load
-from pentaiwatch.pipeline import run
-from pentaiwatch.schema import START_END_MINUS_ELAPSED, START_FIELD, START_NONE, START_ZEEK_TS
+import spotter.detect as detector
+from spotter import config, report
+from spotter.config import Config
+from spotter.detect import LEVEL_1, TIER_0, detect
+from spotter.errors import MissingField, UserError
+from spotter.load import load
+from spotter.pipeline import run
+from spotter.schema import START_END_MINUS_ELAPSED, START_FIELD, START_NONE, START_ZEEK_TS
 from tests import kit, sample
 
 
@@ -267,7 +267,7 @@ class FieldMapTests(Base):
         self.assertEqual([f.source for f in got.findings], [sample.AGENT])
 
     def test_settings_file_names_the_columns(self):
-        p = self.path("pentaiwatch.json")
+        p = self.path("spotter.json")
         with open(p, "w") as fh:
             json.dump({"paloalto": {"fields": {**self.FIELDS, "elapsed": "Seconds"},
                                     "syslog_offsets": {"elapsed": None, "start": 30},
@@ -287,7 +287,7 @@ class FieldMapTests(Base):
                               ({"paloalto": {"syslog_offsets": {"start": 5000}}}, "cannot be right"),
                               ({"paloalto": {"answered_min_bytes_received": 0}}, "must be 1 or more"),
                               ({"paloalto": {"deny_actions": []}}, "at least one action")):
-            p = self.path("pentaiwatch.json")
+            p = self.path("spotter.json")
             with open(p, "w") as fh:
                 json.dump(body, fh)
             with self.assertRaisesRegex(UserError, message):
@@ -478,7 +478,7 @@ class EndToEndTests(Base):
         d = self.folder(rename=FieldMapTests.RENAME)
         with self.assertRaises(MissingField):
             run([d], os.path.join(self.dir, "out"), workdir=self.dir)
-        with open(os.path.join(d, "pentaiwatch.json"), "w") as fh:
+        with open(os.path.join(d, "spotter.json"), "w") as fh:
             json.dump({"paloalto": {"fields": FieldMapTests.FIELDS}}, fh)
         res, _ = run([d], os.path.join(self.dir, "out"), workdir=self.dir)
         self.assertEqual([f["source"] for f in res["detection"]["findings"]], [sample.AGENT])
@@ -486,10 +486,10 @@ class EndToEndTests(Base):
 
     def test_files_read_in_parallel_get_the_same_settings(self):
         d = self.folder(rename=FieldMapTests.RENAME)
-        with open(os.path.join(d, "pentaiwatch.json"), "w") as fh:
+        with open(os.path.join(d, "spotter.json"), "w") as fh:
             json.dump({"paloalto": {"fields": FieldMapTests.FIELDS}}, fh)
-        os.environ["PENTAIWATCH_PARSE_WORKERS"] = "2"          # one reader process per file
-        self.addCleanup(os.environ.pop, "PENTAIWATCH_PARSE_WORKERS", None)
+        os.environ["SPOTTER_PARSE_WORKERS"] = "2"          # one reader process per file
+        self.addCleanup(os.environ.pop, "SPOTTER_PARSE_WORKERS", None)
         res, _ = run([d], os.path.join(self.dir, "out"), workdir=self.dir)
         self.assertEqual([f["source"] for f in res["detection"]["findings"]], [sample.AGENT])
         self.assertEqual(sum(res["duplicates_removed"].values()), len(sample.sessions()))
@@ -607,7 +607,7 @@ class HeaderShapesTests(Base):
         self.assertIn("'Bytes' column is the bytes of both directions added up", msg)
 
     def test_detected_without_the_usual_names(self):
-        from pentaiwatch.parsers import detect
+        from spotter.parsers import detect
         h, _ = kit.paloalto_rows(self.SESSIONS)
         names = {"Source address": "src", "Destination address": "dst"}
         self.assertEqual(detect(self.write("x.csv", header=[names.get(x, x) for x in h], delim=";",

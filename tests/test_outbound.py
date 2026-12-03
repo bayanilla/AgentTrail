@@ -8,8 +8,8 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch.errors import UserError
-from pentaiwatch.pipeline import run
+from spotter.errors import UserError
+from spotter.pipeline import run
 from tests import kit, sample
 
 ARTEX_HOST = "38.244.50.120"         # CrowdStrike's ARTEX host (on the bundled list)
@@ -36,7 +36,7 @@ class Outbound(unittest.TestCase):
         if firewall:
             kit.write_paloalto(os.path.join(src, "traffic.csv"), sessions)
         if settings:
-            with open(os.path.join(src, "pentaiwatch.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(src, "spotter.json"), "w", encoding="utf-8") as fh:
                 json.dump(settings, fh)
         if known_bad:
             with open(os.path.join(src, "known_bad.csv"), "w", encoding="utf-8") as fh:
@@ -76,7 +76,7 @@ class Outbound(unittest.TestCase):
         self.assertNotIn(f"| {OTHER} | {ELSEWHERE} | Published", md)
 
     def test_the_upload_page_lists_the_host(self):
-        from pentaiwatch.web.jobs import summary
+        from spotter.web.jobs import summary
         src = os.path.join(self.tmp.name, "web")
         os.makedirs(src)
         kit.write_zeek_conn(os.path.join(src, "conn.log"), sample.sessions() + calls_home())

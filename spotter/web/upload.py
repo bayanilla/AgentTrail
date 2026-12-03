@@ -49,7 +49,7 @@ and time.</div></section>
 <div class="pk-foot"><span id="pk-info" class="hint"></span><button type="button" id="pk-cancel" class="secondary">Cancel</button>
 <button type="button" id="pk-use">Use this folder</button></div></div>
 <div class="hint">The files are read where they are, including subfolders; nothing is copied or uploaded. Hidden files are
-skipped. A <code>pentaiwatch.json</code>, <code>network_map.csv</code> or <code>known_scanners.csv</code> in the folder is used,
+skipped. A <code>spotter.json</code>, <code>network_map.csv</code> or <code>known_scanners.csv</code> in the folder is used,
 and the report names it. A finished report's output folder (with its <code>results.json</code>) is opened again instead.</div>
 <label for="nets1">Internal networks (optional)</label>
 <input id="nets1" type="text" name="internal_nets" value="{nets}" placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" autocomplete="off" spellcheck="false">
@@ -66,7 +66,7 @@ private ranges.</div>
 <label for="files">Log files</label>
 <input id="files" type="file" name="files" multiple>
 <div class="hint">Zeek <code>conn.log</code> (TSV or JSON) and Palo Alto traffic logs (CSV export or syslog lines), plain or
-<code>.gz</code>, with a <code>pentaiwatch.json</code>, <code>network_map.csv</code> or <code>known_scanners.csv</code> if you
+<code>.gz</code>, with a <code>spotter.json</code>, <code>network_map.csv</code> or <code>known_scanners.csv</code> if you
 use one.</div>
 <label for="nets2">Internal networks (optional)</label>
 <input id="nets2" type="text" name="internal_nets" value="{nets}" placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" autocomplete="off" spellcheck="false">

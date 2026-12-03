@@ -14,10 +14,10 @@ Everything here is read once per analysis and turned into a ``Budget``:
   split between slots, so two uploads can never each claim 60% of RAM.
 
 Overrides (all clamped to the safe ceiling, with a warning when clamped):
-  PENTAIWATCH_DUCKDB_MEMORY    e.g. 8GB, 6GiB, 512MB or 50%  (of usable RAM)
-  PENTAIWATCH_DUCKDB_THREADS   e.g. 4
-  PENTAIWATCH_DUCKDB_MAX_TEMP  e.g. 200GB or 50%             (of free disk)
-  PENTAIWATCH_MAX_JOBS         analyses allowed at once (default 1)
+  SPOTTER_DUCKDB_MEMORY    e.g. 8GB, 6GiB, 512MB or 50%  (of usable RAM)
+  SPOTTER_DUCKDB_THREADS   e.g. 4
+  SPOTTER_DUCKDB_MAX_TEMP  e.g. 200GB or 50%             (of free disk)
+  SPOTTER_MAX_JOBS         analyses allowed at once (default 1)
 """
 from __future__ import annotations
 
@@ -241,7 +241,7 @@ class Budget:
     max_temp: int | None       # DuckDB max_temp_directory_size (None: DuckDB's own default)
     ceiling: int               # most memory any one analysis may be given
     machine: Machine
-    source: str                # "auto", "PENTAIWATCH_DUCKDB_MEMORY", or "argument"
+    source: str                # "auto", "SPOTTER_DUCKDB_MEMORY", or "argument"
     warnings: list[str]
 
     def describe(self) -> str:
@@ -253,7 +253,7 @@ class Budget:
 
 
 def max_jobs() -> int:
-    raw = os.environ.get("PENTAIWATCH_MAX_JOBS", "").strip()
+    raw = os.environ.get("SPOTTER_MAX_JOBS", "").strip()
     try:
         return max(1, int(raw)) if raw else 1
     except ValueError:
@@ -271,13 +271,13 @@ def plan(memory_limit: str | None = None, workdir: str | None = None, *,
     reserve = max(RESERVE_MIN, int(m.total * RESERVE_FRACTION))
     ceiling = max(MIN_MEMORY, (m.total - reserve) // jobs)
 
-    requested = memory_limit or env.get("PENTAIWATCH_DUCKDB_MEMORY") or ""
-    source = ("argument" if memory_limit else "PENTAIWATCH_DUCKDB_MEMORY") if requested else "auto"
+    requested = memory_limit or env.get("SPOTTER_DUCKDB_MEMORY") or ""
+    source = ("argument" if memory_limit else "SPOTTER_DUCKDB_MEMORY") if requested else "auto"
     if requested:
         try:
             memory = parse_size(requested, whole=m.total - reserve)
         except ValueError as exc:
-            warnings.append(f"Ignoring PENTAIWATCH_DUCKDB_MEMORY: {exc}.")
+            warnings.append(f"Ignoring SPOTTER_DUCKDB_MEMORY: {exc}.")
             memory, source = 0, "auto"
         else:
             if memory > ceiling:
@@ -298,28 +298,28 @@ def plan(memory_limit: str | None = None, workdir: str | None = None, *,
     memory = max(MIN_MEMORY, memory)
 
     threads = max(1, min(m.cpus, memory // BYTES_PER_THREAD))
-    raw_threads = env.get("PENTAIWATCH_DUCKDB_THREADS", "").strip()
+    raw_threads = env.get("SPOTTER_DUCKDB_THREADS", "").strip()
     if raw_threads:
         try:
             threads = max(1, min(int(raw_threads), m.cpus))
         except ValueError:
-            warnings.append(f"Ignoring PENTAIWATCH_DUCKDB_THREADS={raw_threads!r}: not a number.")
+            warnings.append(f"Ignoring SPOTTER_DUCKDB_THREADS={raw_threads!r}: not a number.")
 
     max_temp = None
     free = _free_disk(workdir)
     if free is not None:
         safe = max(TEMP_MIN, int(free * TEMP_FRACTION))
         max_temp = safe
-        raw_temp = env.get("PENTAIWATCH_DUCKDB_MAX_TEMP", "").strip()
+        raw_temp = env.get("SPOTTER_DUCKDB_MAX_TEMP", "").strip()
         if raw_temp:
             try:
                 want = parse_size(raw_temp, whole=free)
                 if want > safe:
-                    warnings.append(f"PENTAIWATCH_DUCKDB_MAX_TEMP={raw_temp} is more than 80% of the free disk; "
+                    warnings.append(f"SPOTTER_DUCKDB_MAX_TEMP={raw_temp} is more than 80% of the free disk; "
                                     f"capping spill at {fmt_size(safe)}.")
                 max_temp = min(want, safe)
             except ValueError as exc:
-                warnings.append(f"Ignoring PENTAIWATCH_DUCKDB_MAX_TEMP: {exc}.")
+                warnings.append(f"Ignoring SPOTTER_DUCKDB_MAX_TEMP: {exc}.")
     return Budget(memory=memory, threads=threads, max_temp=max_temp, ceiling=ceiling, machine=m,
                   source=source, warnings=warnings)
 
@@ -360,7 +360,7 @@ def job_slot():
     with _slots_lock:
         if _slots_in_use >= limit:
             raise BusyError("Another analysis is already running on this machine. Wait for it to finish "
-                            "and try again (PENTAIWATCH_MAX_JOBS sets how many may run at once; each one "
+                            "and try again (SPOTTER_MAX_JOBS sets how many may run at once; each one "
                             "gets an equal share of the memory budget).")
         _slots_in_use += 1
     try:
@@ -382,11 +382,11 @@ def explain(exc: BaseException, budget: Budget | None) -> ResourceError | None:
             or "could not write" in low and "temp" in low):
         cap = f" (spill cap {fmt_size(budget.max_temp)})" if budget and budget.max_temp else ""
         return ResourceError("The analysis ran out of disk space for temporary files" + cap + ". Free space "
-                             "or point --workdir / PENTAIWATCH_WORKDIR at a larger disk.")
+                             "or point --workdir / SPOTTER_WORKDIR at a larger disk.")
     if isinstance(exc, getattr(duckdb, "OutOfMemoryException", ())) or "out of memory" in low:
         if budget is None:
             return ResourceError(f"The analysis ran out of memory: {text}")
-        more = (f" You can raise PENTAIWATCH_DUCKDB_MEMORY up to {fmt_size(budget.ceiling)} on this machine."
+        more = (f" You can raise SPOTTER_DUCKDB_MEMORY up to {fmt_size(budget.ceiling)} on this machine."
                 if budget.memory < budget.ceiling * 0.95 else
                 " This is already the most this machine can safely give; run on a machine with more RAM, "
                 "or split the input into smaller folders (for example one per day).")

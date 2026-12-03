@@ -94,7 +94,7 @@ jobs:
           coverage run -m unittest discover -s tests -t .
           coverage combine
           coverage report
-          { echo "### Test coverage (pentaiwatch/)"; echo; coverage report --format=markdown; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Test coverage (spotter/)"; echo; coverage report --format=markdown; } >> "$GITHUB_STEP_SUMMARY"
 
   explorer:
     name: Explorer page opens and draws (headless Chromium)

@@ -91,12 +91,12 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
         report: dict | None = None) -> tuple[dict, dict[str, str]]:
     """Analyze ``paths`` (files or folders) and write the report and the Explorer into ``outdir``.
 
-    Settings come from ``cfg``, else ``config_path``, else a pentaiwatch.json found in the input,
+    Settings come from ``cfg``, else ``config_path``, else a spotter.json found in the input,
     else the defaults. network_map.csv and known_scanners.csv found in the input are used too.
     Every such file that was read is listed in the results (``settings_files``) and in the report,
     with whether it was named or found among the input files.
     ``workdir`` holds the run's Parquet batches and DuckDB file (default: system temp, or
-    $PENTAIWATCH_WORKDIR); it is deleted when the run finishes.
+    $SPOTTER_WORKDIR); it is deleted when the run finishes.
     ``internal_nets``, typed on the upload page, replaces the settings' internal_nets; the results
     say so (``typed_settings``), and so does the report.
     ``report`` is the optional {"name", "description"} the analyst gave the run (details.py); it is

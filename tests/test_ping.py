@@ -5,11 +5,11 @@ import os
 import tempfile
 import unittest
 
-from pentaiwatch import config
-from pentaiwatch.config import Config
-from pentaiwatch.detect import detect
-from pentaiwatch.errors import UserError
-from pentaiwatch.load import load
+from spotter import config
+from spotter.config import Config
+from spotter.detect import detect
+from spotter.errors import UserError
+from spotter.load import load
 from tests import kit, sample
 
 SRC = "203.0.113.80"
@@ -162,7 +162,7 @@ class ReaderTests(Base):
 
 class SettingsTests(Base):
     def read(self, data):
-        path = self.path("pentaiwatch.json")
+        path = self.path("spotter.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(data, fh)
         return config.read(path)
