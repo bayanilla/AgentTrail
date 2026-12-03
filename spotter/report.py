@@ -13,7 +13,7 @@ import json
 import os
 import re
 
-from . import csp, frameworks
+from . import csp, frameworks, theme
 
 START_METHOD_TEXT = {
     "zeek_ts": "Zeek ts (always the session start)",
@@ -948,16 +948,16 @@ def markdown(res: dict) -> str:
     return "\n".join(lines)
 
 
-_CSS = """body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2330;background:#f6f7f9;margin:0}
-main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:26px;margin:0 0 12px}h2{font-size:20px;margin:32px 0 10px;border-bottom:1px solid #d5d9e0;padding-bottom:6px}
-h3{font-size:16px;margin:24px 0 8px}table{border-collapse:collapse;width:100%;margin:8px 0 14px;background:#fff}
-td,th{border:1px solid #d5d9e0;padding:6px 10px;text-align:left;vertical-align:top}th{background:#eceff3}
-td:first-child{white-space:nowrap}code{background:#eceff3;padding:1px 4px;border-radius:3px}a{color:#1558b0}
-blockquote{margin:0 0 14px;padding:2px 14px;border-left:3px solid #d5d9e0;color:#3a4352}blockquote p{margin:6px 0}
-@media (prefers-color-scheme:dark){body{color:#e4e7ec;background:#14181f}table{background:#1b212b}
-td,th{border-color:#313948}th,code{background:#252d3a}h2{border-color:#313948}a{color:#7db4f5}
-blockquote{border-color:#313948;color:#c3c9d3}}"""
+_CSS = """body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);background:var(--bg);margin:0}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px;position:relative}
+.theme-pick{position:absolute;top:30px;right:20px}
+h1{font-size:26px;margin:0 0 12px;padding-right:170px}
+h2{font-size:20px;margin:32px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:16px;margin:24px 0 8px}table{border-collapse:collapse;width:100%;margin:8px 0 14px;background:var(--panel)}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--head)}
+td:first-child{white-space:nowrap}code{background:var(--code);padding:1px 4px;border-radius:3px}a{color:var(--link)}
+blockquote{margin:0 0 14px;padding:2px 14px;border-left:3px solid var(--line);color:var(--muted)}blockquote p{margin:6px 0}
+@media print{.theme-pick{display:none}}"""
 
 
 # The only links the report makes: to a page in its own folder, optionally at one source address
@@ -1014,10 +1014,11 @@ def to_html(md: str, title: str = "Spotter report") -> str:
             elif line.strip():
                 out.append(f"<p>{_inline(line)}</p>")
     close()
-    # no script is named in the policy, so none can run in the report
-    return (f"<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">{csp.meta()}"
+    # the theme script is the only one named in the policy, so it is the only one that can run
+    return (f"{theme.html_open()}<head><meta charset=\"utf-8\">{csp.meta([theme.INIT_JS])}"
             f"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            f"<title>{html.escape(title)}</title><style>{_CSS}</style></head>\n<body><main>\n"
+            f"<title>{html.escape(title)}</title><script>{theme.INIT_JS}</script>"
+            f"<style>{theme.css()}\n{_CSS}</style></head>\n<body><main>\n{theme.picker()}\n"
             + "\n".join(out) + "\n</main></body></html>\n")
 
 

@@ -15,6 +15,8 @@ import json
 import os
 from collections.abc import Iterable
 
+from .. import theme
+
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "web")
 
 # Spotter's mark: the diamond the Explorer draws for a flagged source, in level 1's colour.
@@ -49,13 +51,15 @@ def config_block(values: dict) -> str:
 def page(title: str, body: str, scripts: Iterable[str] = (), config: dict | None = None) -> tuple[str, str]:
     """(HTML, policy) for a complete page in Spotter's look, with ``scripts`` inlined at the end."""
     scripts = list(scripts)
-    doc = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+    doc = (theme.html_open() + '<head><meta charset="utf-8">'
            '<meta name="viewport" content="width=device-width,initial-scale=1">'
            f'<title>{html.escape(title)}</title><link rel="icon" href="{MARK}">'
-           f'<style>{asset("web.css")}</style></head>\n<body><main>\n{body}\n</main>'
+           f'<script>{theme.INIT_JS}</script>'
+           f'<style>{theme.css()}\n{asset("web.css")}</style></head>\n<body><main>\n'
+           + theme.picker().replace('class="theme-pick"', 'class="theme-pick corner"', 1) + f"\n{body}\n</main>"
            + (config_block(config) if config is not None else "")
            + "".join(f"<script>{s}</script>" for s in scripts) + "</body></html>\n")
-    return doc, policy(scripts)
+    return doc, policy([theme.INIT_JS, *scripts])
 
 
 def error_html(message: str) -> str:

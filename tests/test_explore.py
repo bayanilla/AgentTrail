@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from spotter import explore, report
+from spotter import explore, report, theme
 from spotter.config import Config
 from spotter.detect import detect
 from spotter.load import load
@@ -217,7 +217,7 @@ class PageTests(Base):
 
     def test_text_from_the_logs_cannot_end_the_data_block(self):
         page = explore.html(self.SCENE, self.RES)
-        self.assertEqual(page.count("</script>"), 1 + len(explore.SCRIPTS))
+        self.assertEqual(page.count("</script>"), 2 + len(explore.SCRIPTS))      # + the theme script
         self.assertNotIn("alert(1)", page)
         self.assertEqual(explore.read_data(page)["subnets"][0]["name"], "</script><script>alert(1)</script>")
 
@@ -252,7 +252,7 @@ class PageTests(Base):
         self.assertEqual(sorted(rules), ["base-uri", "default-src", "form-action", "img-src", "script-src", "style-src"])
         # every inline script is named by the SHA-256 of its exact text; nothing else may run
         scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
-        self.assertEqual(scripts, [explore._read(name) for name in explore.SCRIPTS])
+        self.assertEqual(scripts, [theme.INIT_JS] + [explore._read(name) for name in explore.SCRIPTS])
         self.assertEqual(rules["script-src"].split(),
                          ["'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
                           for text in scripts])
@@ -268,8 +268,11 @@ class PageTests(Base):
         page = report.to_html("# Title\n\n<script>alert(1)</script> next to [the map](explorer.html)\n")
         rules = self.policy(page)
         self.assertEqual(rules["default-src"], "'none'")
-        self.assertNotIn("script-src", rules)                   # so it falls back to 'none'
-        self.assertNotIn("<script", page)
+        # the one script that may run is the theme script, named by its hash; the one in the text is escaped
+        digest = base64.b64encode(hashlib.sha256(theme.INIT_JS.encode("utf-8")).digest()).decode("ascii")
+        self.assertEqual(rules["script-src"], f"'sha256-{digest}'")
+        self.assertEqual(re.findall(r"<script>(.*?)</script>", page, re.S), [theme.INIT_JS])
+        self.assertNotIn("<script>alert", page)
         self.assertIn('<a href="explorer.html">the map</a>', page)
 
     def test_the_same_scene_gives_the_same_bytes(self):

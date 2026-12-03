@@ -19,13 +19,19 @@ const QUERY = location.search + location.hash;
 const still = /[?&#]still\b/.test(QUERY);
 const SUBNETS = D.subnets || [], HOSTS = D.hosts || [], SOURCES = D.sources || [], CNT = D.counts || {};
 
-// ---------------------------------------------------------------- look (Graphite)
+// ---------------------------------------------------------------- look (the theme's colours, spotter/theme.py)
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const BG_IN = '#1b1c20', BG_OUT = css('--bg') || '#111214', LABEL_HALO = 'rgba(3,6,12,.85)';
+const THEME = document.documentElement.dataset.theme || 'graphite', LIGHT = THEME === 'light';
+const BG_IN = css('--bg-in') || '#1b1c20', BG_OUT = css('--bg') || '#111214', LABEL_HALO = css('--halo') || 'rgba(3,6,12,.85)';
 const MONO = 'ui-monospace,Menlo,monospace', SANS = 'system-ui,-apple-system,Segoe UI,sans-serif';
 const COL = {t0: css('--t0'), l1: css('--l1'), l2: css('--l2'), l3: css('--l3'), sweep: css('--sweep'),
   answered: css('--answered'), tried: css('--tried'), accent: css('--accent'), recon: css('--recon') || '#3fb8a9',
-  name: '#dcdcd8', dim: '#8e8f8b', subnet: '#b4b5b1', ring: '#777a80', bright: '#f0f0ee'};
+  name: css('--c-name'), dim: css('--c-dim'), subnet: css('--c-subnet'), ring: css('--c-ring'), bright: css('--c-bright'),
+  glint: css('--c-glint')};
+// A theme picked on this page applies to the canvas too: the page opens again in it, where it was.
+document.addEventListener('spotter-theme', ev => {
+  const u = new URL(location.href); u.searchParams.set('theme', ev.detail); location.replace(u.href);
+});
 // a flagged source's tier or level, as a colour key, a short tag and its name
 // (an address drawn only for its recon has its own colour: it did not sweep enough to be scored)
 const levelKey = d => d.recon_only ? 'recon' : !d.flagged ? 'sweep' : ['t0', 'l1', 'l2', 'l3'][Math.max(0, Math.min(3, d.level || 0))];
@@ -426,7 +432,7 @@ function drawNode(n) {
       ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     } else {
       const gr = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-      gr.addColorStop(0, COL.bright); gr.addColorStop(0.25, n.color); gr.addColorStop(1, shade(n.color));
+      gr.addColorStop(0, COL.glint); gr.addColorStop(0.25, n.color); gr.addColorStop(1, shade(n.color));
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
   }
@@ -440,7 +446,7 @@ function drawNode(n) {
     const [lx, ly] = n.lab || (n.kind === 'src' ? [x, y - r * 1.25 - (sub ? 24 : 10)] : [x, y + r + 15]);
     ctx.globalAlpha = Math.max(n.a, sel || hov ? 1 : 0); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = LABEL_HALO;
     ctx.font = sel ? FONT_SEL : FONT_NAME;
-    ctx.strokeText(name, lx, ly); ctx.fillStyle = sel ? '#ffffff' : COL.name; ctx.fillText(name, lx, ly);
+    ctx.strokeText(name, lx, ly); ctx.fillStyle = sel ? COL.bright : COL.name; ctx.fillText(name, lx, ly);
     if (sub) { ctx.font = FONT_SUB; ctx.fillStyle = subCol; ctx.strokeText(sub, lx, ly + 14); ctx.fillText(sub, lx, ly + 14); }
   }
   ctx.globalAlpha = 1;
@@ -584,7 +590,7 @@ function markView() {
 function set3d(on, byUser) {
   on = !!on && can3d;
   if (on && !R3inst) {
-    try { R3inst = window.VF3D.create(cv3, {bgIn: BG_IN, bgOut: BG_OUT, calm: true, light: false, onLost: () => set3d(false, false)}); R3inst.setSize(W, H, DPR); }
+    try { R3inst = window.VF3D.create(cv3, {bgIn: BG_IN, bgOut: BG_OUT, calm: true, light: LIGHT, onLost: () => set3d(false, false)}); R3inst.setSize(W, H, DPR); }
     catch (err) { console.warn('3D view unavailable, using the flat view', err); R3inst = null; on = false; }
   }
   R3 = on ? R3inst : null;

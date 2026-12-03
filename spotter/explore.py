@@ -43,7 +43,7 @@ from collections import Counter
 from dataclasses import asdict
 from html import escape
 
-from . import __version__, csp
+from . import __version__, csp, theme
 from .config import Config
 from .detect import TIMED, Detection, log_sources
 from .netmap import NetMap
@@ -517,10 +517,11 @@ def write_html(fh, scene: dict, res: dict) -> None:
     inline. It loads nothing from the network, and its policy (csp.py) lets it run these scripts
     only and contact nothing."""
     scripts = [_read(name) for name in SCRIPTS]
-    fh.write('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' + csp.meta(scripts)
+    fh.write(theme.html_open() + '<head><meta charset="utf-8">' + csp.meta([theme.INIT_JS, *scripts])
              + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-             f'<title>{_title(res)}</title><link rel="icon" href="data:,">'
-             "<style>" + "".join(_read(name) for name in STYLES) + "</style></head><body>" + _read("explorer.html"))
+             f'<title>{_title(res)}</title><link rel="icon" href="data:,"><script>{theme.INIT_JS}</script>'
+             "<style>" + theme.css() + "".join(_read(name) for name in STYLES) + "</style></head><body>"
+             + _read("explorer.html").replace("<!--theme-->", theme.picker()))
     fh.write(DATA_TAG)
     write_data(fh, page_data(scene, res))
     fh.write("</script>" + "".join("<script>" + text + "</script>" for text in scripts)

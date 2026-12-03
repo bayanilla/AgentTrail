@@ -24,7 +24,7 @@ const fmt = n => Number(n || 0).toLocaleString('en-US');
 const plural = (n, word) => `${fmt(n)} ${n === 1 ? word : word + 's'}`;
 const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
 const COL = {t0: css('--t0'), l1: css('--l1'), l2: css('--l2'), l3: css('--l3'), accent: css('--accent'), failed: css('--tried'),
-  answered: css('--answered'), other: '#4d5054', idle: css('--sweep'), guide: '#34363a', band: '#3d4046', tick: '#44464b'};
+  answered: css('--answered'), other: css('--tl-other'), idle: css('--sweep'), guide: css('--tl-guide'), band: css('--tl-band'), tick: css('--tl-tick')};
 const TIMING = D.timing || {}, num = (v, d) => Number.isFinite(Number(v ?? d)) ? Number(v ?? d) : d;
 const LO = num(TIMING.pause_min_seconds, 20), HI = num(TIMING.pause_max_seconds, 35), MAXB = num(TIMING.max_burst_sessions, 15);
 const BAND = `${LO} to ${HI} second`;
@@ -209,7 +209,7 @@ function buildWindow() {
   for (const [a, b] of hot) { const x1 = clip(tx(Math.max(a, 0))), x2 = clip(tx(Math.min(b, SPAN))); if (x2 - x1 < .5) continue;
     const rail = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, 1.1, 1.1), new THREE.MeshBasicMaterial({color: levelCol}));
     rail.position.set((x1 + x2) / 2, RX, 0); group.add(rail); rails++; if (!few) label('TIMING SIGNAL FIRED', (x1 + x2) / 2, RX + 32, 0, 'fired'); }
-  head = circle(R + 5, 0, '#ffffff', .9); head.visible = false;
+  head = circle(R + 5, 0, css('--c-bright') || '#ffffff', .9); head.visible = false;
   reveal(play.on ? play.t : null);
 }
 // replay: draw only what started before t (null: everything in the window)
