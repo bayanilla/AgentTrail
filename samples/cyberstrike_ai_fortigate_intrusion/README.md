@@ -1,4 +1,4 @@
-# CyberStrikeAI sample (PentAIWatch copy)
+# CyberStrikeAI sample (Spotter copy)
 
 Fabricated. This is `conn.log` from VulnScope MAX's `samples/cyberstrike_ai_fortigate_intrusion`
 (fictional Tallmast Logistics), with one change: before its first session, each outside address with
@@ -13,7 +13,7 @@ Rebuild it from MAX's log:
 
 Palo Alto versions (not committed): `python scripts/samples/build.py paloalto samples/cyberstrike_ai_fortigate_intrusion/conn.log OUT`.
 
-## What PentAIWatch should find
+## What Spotter should find
 
 | Input | Result |
 | --- | --- |

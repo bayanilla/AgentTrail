@@ -1,9 +1,15 @@
-# PentAIWatch
+# Spotter
 
-PentAIWatch reads network logs (Zeek `conn.log`, Palo Alto traffic and threat logs) and flags
-outside addresses whose behaviour towards your internal hosts looks like an agentic, AI-driven
-penetration-testing tool: a sweep of many hosts or ports, a return to only the services that
-answered, and short bursts of activity separated by pauses while a model decides what to do next.
+Spotter reads network logs (Zeek `conn.log`, Palo Alto traffic and threat logs) and spots outside
+addresses doing recon on your internal hosts, whether a person or an AI agent drives it: a sweep of
+many hosts or ports, then a return to only the services that answered. When the pace also fits,
+short bursts of activity separated by pauses while a model decides what to do next, the source is
+marked as behaving like an agentic, AI-driven penetration-testing tool.
+
+> **Formerly PentAIWatch.** The old names still work: `python -m pentaiwatch`, `PENTAIWATCH_*`
+> settings, a `pentaiwatch.json` settings file, an existing `pentaiwatch_runs/` folder, and reports
+> saved by PentAIWatch. Use the new names (`python -m spotter`, `SPOTTER_*`, `spotter.json`,
+> `spotter_runs/`) from now on.
 
 **Status.** This version reads Zeek `conn.log` and Palo Alto traffic logs, alone or together,
 and scores all three signals: the sweep, the narrowing and the timing, which fires on short bursts
@@ -18,7 +24,7 @@ next pull request. How each signal is worked out is in [METHODS.md](METHODS.md).
 ## Run it
 
     pip install -r requirements.txt
-    python -m pentaiwatch analyze /path/to/logs -o pentaiwatch_out
+    python -m spotter analyze /path/to/logs -o spotter_out
 
 It needs Python 3.10 or newer and DuckDB 1.2 or newer. DuckDB 1.3.0 is refused: it returns wrong
 results for joins on a time range, which made the detection find nothing without any error.
@@ -55,7 +61,7 @@ network connections, and neither do the pages it writes.
 
 ## Upload page
 
-    python -m pentaiwatch serve
+    python -m spotter serve
 
 or `python start_upload_page.py`, which also opens it in the browser. It serves
 `http://127.0.0.1:8770/` (the next free port if that one is taken) on this computer only, and
@@ -68,11 +74,11 @@ works like VulnScope MAX's upload page:
   with `results.json`) and the button says **Open report**: the report and the Explorer are
   written again with this version's code, from `results.json` and the data inside the old
   `explorer.html`, without reading the logs. The folder itself is not changed. Its files are
-  checked before use: a file from another tool, from a newer PentAIWatch, over 256 MB, or an
+  checked before use: a file from another tool, from a newer Spotter, over 256 MB, or an
   `explorer.html` from a different run than its `results.json` is refused with the reason.
 - **Or upload files.** Choose a folder of logs, or single files, up to 20 GB in all
   (`--max-upload-gb`). An upload is streamed to disk and refused up front when the disk lacks room
-  for it plus 2 GB to work in. File names and subfolders are kept, so a `pentaiwatch.json`,
+  for it plus 2 GB to work in. File names and subfolders are kept, so a `spotter.json`,
   `network_map.csv` or `known_scanners.csv` among them is used as it would be on the command line.
 - **Internal networks (optional).** Ranges typed here take the place of the settings file's
   `internal_nets` for this run, and the report says so.
@@ -83,10 +89,10 @@ works like VulnScope MAX's upload page:
 The analysis runs in the background. Its page shows a timer while it runs (the tab can be closed)
 and then the result: the flagged sources, each with links to its place on the map and its
 Timeline, and the report, the Explorer, `report.md` and `results.json`. **Recent reports** on the
-upload page lists the last ten runs. Each run is a folder in `pentaiwatch_runs/` (`--data-dir`),
+upload page lists the last ten runs. Each run is a folder in `spotter_runs/` (`--data-dir`),
 named after the report, or a random name, plus the date and time:
 `in/` holds the uploads (or `SOURCE.txt`, the list of files read in place), `out/` the usual
-output, and `STATUS.json` how the run went. One analysis runs at a time (`PENTAIWATCH_MAX_JOBS`).
+output, and `STATUS.json` how the run went. One analysis runs at a time (`SPOTTER_MAX_JOBS`).
 The page's own [security notes](#security-notes) are at the end of that section.
 
 ## Explorer
@@ -170,7 +176,7 @@ writes the tests' sample logs into `demo/input/`, analyzes them and leaves
 | `network_map.csv` | Your address ranges with names (`cidr,name,type`). Every range in it counts as internal, and the names appear in the report. Without it, RFC 1918 ranges are internal. |
 | `known_scanners.csv` | Sources you expect (`address,name,owner,expires,scope`): your own scanners, attack-surface services, a red team you hired. A row with only an address and a name is never flagged; a row with an owner, an expiry or a scope is an [authorization](#authorized-testing). |
 | `known_bad.csv` | Attacker addresses to flag on sight (`address,name,confidence,reference`; an address, a CIDR range or `first-last`). Added to the bundled list described under [Published attacker addresses](#published-attacker-addresses). |
-| `pentaiwatch.json` | Settings you want to change. Every threshold is a setting. |
+| `spotter.json` | Settings you want to change. Every threshold is a setting. |
 
 Each can also be given on the command line: `--network-map`, `--known-scanners`, `--known-bad`, `--config`.
 
@@ -195,8 +201,8 @@ ranges separated by spaces or `;`. Rotating sources are not changed by an author
 
 ### Published attacker addresses
 
-PentAIWatch comes with a list of the addresses vendors published for ARTEX, CyberStrikeAI, Cairn
-and other AI-assisted activity (`pentaiwatch/data/known_bad.csv`): CrowdStrike, Microsoft, Check Point, Censys and Team
+Spotter comes with a list of the addresses vendors published for ARTEX, CyberStrikeAI, Cairn
+and other AI-assisted activity (`spotter/data/known_bad.csv`): CrowdStrike, Microsoft, Check Point, Censys and Team
 Cymru as collected by the MIT-licensed
 [artex-hunting-pack](https://github.com/SecureDataSolutions/artex-hunting-pack), plus the four
 addresses of Unit 42's note of 30 October 2026, and ten from reports of November 2026: Cairn
@@ -214,7 +220,7 @@ of the whole campaign. 28 of the 108 are low confidence because the publisher it
 dynamic, reassignable, unconfirmed or possibly in legitimate use; the name on each row keeps those
 words. Addresses known only through someone else's collection were left out.
 
-Each row keeps who published it, how sure they were and where. `scripts/known_bad/build.py` rebuilds it from a newer copy of the pack; PentAIWatch
+Each row keeps who published it, how sure they were and where. `scripts/known_bad/build.py` rebuilds it from a newer copy of the pack; Spotter
 never downloads it.
 
 A source on that list, or on your own `known_bad.csv`, that reached an internal host is flagged
@@ -284,7 +290,7 @@ every day. When every run of such a lead goes to a service the same source alrea
 its latest run there (it has been a client of that service for half a day or more, as a health
 check that runs for days or a job that runs every day has), it is marked as a **regular client** and listed last. It is never dropped, and a sweep or
 another behaviour of the same source still flags it: a regular client does not sweep. The earlier
-sessions can be anywhere in the data read, older than the lookback too, so give PentAIWatch a day
+sessions can be anywhere in the data read, older than the lookback too, so give Spotter a day
 or more of earlier logs to learn from. A patient attacker who repeats the same thing day after day
 from the same address would also be marked regular, which is why it stays listed.
 `baseline.check: false` turns this off.
@@ -292,7 +298,7 @@ from the same address would also be marked regular, which is why it stays listed
 ### Several attack paths at once
 
 ARTEX ran several attack paths side by side from one address. Once a flagged source has narrowed,
-PentAIWatch cuts its answered sessions into bursts (the same burst gap the timing check uses) and
+Spotter cuts its answered sessions into bursts (the same burst gap the timing check uses) and
 looks for bursts that work `parallel.min_services` (2) or more services and go back to one they
 left, so they take turns between them. A tool that finishes one service before starting the next
 does not count. With `parallel.min_bursts` (5) or more such bursts, the finding says "Higher
@@ -303,7 +309,7 @@ same second keep the order they have in the export.
 ### Rotating sources
 
 Operators rotate through proxies: CrowdStrike lists nine for one ARTEX operator. Each address on
-its own can stay under the thresholds, so PentAIWatch also ties them together. A sweep that fires
+its own can stay under the thresholds, so Spotter also ties them together. A sweep that fires
 the probing signal and finds a few services answering is the anchor. Other addresses join it when
 they had no session at all in the `rotation.quiet_before_hours` (2) before the sweep began (in any
 of the data, older than the lookback too), their first session falls between the sweep's start and
@@ -326,7 +332,7 @@ across proxies is covered next.
 ### Shared sweeps
 
 An operator can split the sweep itself across proxies, so that no address tries enough services to
-fire the probing signal. Per scoring window and internal /24, PentAIWatch gathers the addresses
+fire the probing signal. Per scoring window and internal /24, Spotter gathers the addresses
 that did not sweep on their own but made `shared_sweep.min_probes_per_source` (5) or more first
 attempts there, mostly failed. With `shared_sweep.min_sources` (3) or more of them, whose first
 attempts together pass the probing thresholds, fail as often, and go to distinct services
@@ -363,7 +369,7 @@ last port); the 50 groups with the most answered sessions are listed. Set
 ### Fixed-interval calls out
 
 An implant checks in with its server on a timer: Elastic Security Labs found CyberStrikeAI's
-checking in every five seconds with no jitter. PentAIWatch reads the same fixed-interval cadence it
+checking in every five seconds with no jitter. Spotter reads the same fixed-interval cadence it
 looks for coming in on sessions going out: an internal host with `beacon.min_sessions` (60) or more
 sessions in a row to one outside service, each within `beacon.max_gap_seconds` (10) of the last,
 whose gaps vary by no more than `beacon.max_jitter` (10%). Only logged session start times are
@@ -392,7 +398,7 @@ the clock too, so it never flags a source and never turns a lead into a flag. Th
 ### User agents and watched names
 
 Connection logs carry no user agent and no host name. When Zeek's `http.log`, `dns.log` or
-`ssl.log` are in the input beside `conn.log`, PentAIWatch checks them for two things the reporting
+`ssl.log` are in the input beside `conn.log`, Spotter checks them for two things the reporting
 describes, keeps only the matching records and sets the rest aside. Sessions still come from
 `conn.log` or the firewall, which the run needs as before.
 
@@ -426,7 +432,7 @@ filtering logs are not read yet.
 ### Recon: the starting phase
 
 Before an agentic tool sweeps anything big enough to score, it makes opening moves that its own
-source and documentation spell out. PentAIWatch lists those in a *Recon* section near the top of the
+source and documentation spell out. Spotter lists those in a *Recon* section near the top of the
 report, so the start of an engagement is seen early. What each check looks for was read from the
 tools' published source (ARTEX, artex-global, Strix and Decepticon; [METHODS.md](METHODS.md#recon-the-starting-phase)
 names the files and dates). None of the tools was run and nothing was copied from them.
@@ -495,7 +501,7 @@ Where they show: a *MITRE techniques* row on each finding, a column in *What cou
 each coverage row in `results.json`. Fixed-interval repetition, published addresses and
 no-overnight-break carry no technique, and the table says why.
 
-The labels live in `pentaiwatch/data/frameworks.csv`, one row per detector and technique; edit it to
+The labels live in `spotter/data/frameworks.csv`, one row per detector and technique; edit it to
 correct or extend them. The ids and names were read from Enterprise ATT&CK 20.1 and ATLAS 2026.10,
 and the report gives ids and names without links because it never links outside the run. Look an
 id up at attack.mitre.org or atlas.mitre.org.
@@ -521,12 +527,12 @@ A file with one of these names anywhere under the input folder is used without b
 and each of them changes what gets flagged. So the report says which ones it read (the first line
 under *Settings used*, with "found among the input files" where it was not named on the command
 line), and it counts the outside sources and sessions that the allowlist and
-`known_scanners.csv` left out of the scoring. When more than one `pentaiwatch.json` is found, the
+`known_scanners.csv` left out of the scoring. When more than one `spotter.json` is found, the
 first is used, a warning names the others, and `--config` settles it.
 
 ### Settings
 
-`pentaiwatch.json` only needs the settings you change. These are all of them, with defaults:
+`spotter.json` only needs the settings you change. These are all of them, with defaults:
 
 ```json
 {
@@ -739,7 +745,7 @@ names (`src`, `dport`, `bytes_received`, `time_generated`, ...) on Palo Alto's P
 "Traffic Log Fields" page (read 2026-12-03). MAX's export has no generated time, no elapsed time
 and no packet count; those names have not been checked against a real export yet.
 
-**The header row.** It does not have to be the first line. PentAIWatch takes the first row, within
+**The header row.** It does not have to be the first line. Spotter takes the first row, within
 the first 50 lines, that names both a source and a destination address column, and notes how many
 lines above it (a title, notes) were skipped. The columns may be in any order, quoted, and
 separated by commas, tabs, semicolons (Excel in many European locales) or bars. UTF-8 with or
@@ -764,7 +770,7 @@ names the file, what is missing and the columns the file does have.
 
 ## When a log cannot be read
 
-PentAIWatch never scores a damaged file as if it were clean. What it does instead:
+Spotter never scores a damaged file as if it were clean. What it does instead:
 
 - **A field the detection needs is missing** (a Palo Alto export without Bytes Received, a Zeek
   conn.log without conn_state): the run stops and the message names the file, the field, the
@@ -786,7 +792,7 @@ PentAIWatch never scores a damaged file as if it were clean. What it does instea
 
 ## Security notes
 
-PentAIWatch reads logs that an outsider's traffic helped to write, and it is meant to run on an
+Spotter reads logs that an outsider's traffic helped to write, and it is meant to run on an
 analyst's machine or in a closed network. What it does about that:
 
 - **Nothing leaves the machine.** The tool makes no network connections. DuckDB is told not to
@@ -799,7 +805,7 @@ analyst's machine or in a closed network. What it does about that:
   runs no script at all, the Explorer runs only the scripts written into it (each named by its
   SHA-256), and neither can load or send anything. The browser check tries all of that from
   inside both pages and fails if any of it gets through.
-- **Files in the input folder are trusted.** A `pentaiwatch.json`, `network_map.csv` or
+- **Files in the input folder are trusted.** A `spotter.json`, `network_map.csv` or
   `known_scanners.csv` left in a log folder decides what is internal and what is never flagged, and a
   `known_bad.csv` what is flagged on sight.
   The report names each one it read and counts what the never-flag lists left out (see
@@ -810,7 +816,7 @@ analyst's machine or in a closed network. What it does about that:
   until the run ends. DuckDB's memory and its temporary files are capped for every run. The work
   folder is private to the run and removed afterwards.
 
-The output folder is created readable by you alone when PentAIWatch makes it. The reports hold
+The output folder is created readable by you alone when Spotter makes it. The reports hold
 your internal addresses, so treat them like the logs they came from.
 
 The [upload page](#upload-page) can read any folder your account can, so it guards itself as
@@ -870,40 +876,40 @@ it over.
 
 | Here | From MAX | What changed |
 |---|---|---|
-| `pentaiwatch/parsers/zeek.py` | `vulnflow/parsers/zeek.py` | Industrial-protocol handling removed. http, dns and ssl records are checked against the `web` settings and only the matches kept. Each session keeps Zeek's raw `conn_state`, the packets sent back, and a note that its time is a start time. A `conn.log` without `conn_state` stops the run. |
-| `pentaiwatch/parsers/paloalto.py` | `vulnflow/parsers/paloalto.py` | Column names, syslog positions and deny actions moved from the code into the settings. Each session gets a start time (start field, else end minus elapsed, else marked as having none) and the packets sent back. Session-start records are left out. A traffic export without a needed column stops the run instead of being read as empty. |
-| `pentaiwatch/parsers/_util.py` | `vulnflow/parsers/_util.py` | One addition: a ping (ICMP) is stored without ports by both readers, so the two logs agree on it. |
-| `pentaiwatch/store.py` | `vulnflow/store.py` | Explorer queries and Zeek event storage removed. Three session columns added: `state`, `pkts_in`, `start_method`. De-duplication is the same SQL. Two small tables added: which kinds of log recorded each source (taken before de-duplication), and the IPS alerts. |
-| `pentaiwatch/load.py` | `vulnflow/normalize.py` | Nessus findings removed. Files that are not Zeek or Palo Alto logs are left out and listed. |
-| `pentaiwatch/schema.py` | `vulnflow/schema.py` | Findings and industrial events removed. Sessions gain the three fields above. |
-| `pentaiwatch/netmap.py`, `scanners.py` | same names | Reading of `network_map.csv` and `known_scanners.csv` only. |
-| `pentaiwatch/resources.py`, `errors.py` | same names | Settings are named `PENTAIWATCH_...` instead of `VULNSCOPE_...`. |
+| `spotter/parsers/zeek.py` | `vulnflow/parsers/zeek.py` | Industrial-protocol handling removed. http, dns and ssl records are checked against the `web` settings and only the matches kept. Each session keeps Zeek's raw `conn_state`, the packets sent back, and a note that its time is a start time. A `conn.log` without `conn_state` stops the run. |
+| `spotter/parsers/paloalto.py` | `vulnflow/parsers/paloalto.py` | Column names, syslog positions and deny actions moved from the code into the settings. Each session gets a start time (start field, else end minus elapsed, else marked as having none) and the packets sent back. Session-start records are left out. A traffic export without a needed column stops the run instead of being read as empty. |
+| `spotter/parsers/_util.py` | `vulnflow/parsers/_util.py` | One addition: a ping (ICMP) is stored without ports by both readers, so the two logs agree on it. |
+| `spotter/store.py` | `vulnflow/store.py` | Explorer queries and Zeek event storage removed. Three session columns added: `state`, `pkts_in`, `start_method`. De-duplication is the same SQL. Two small tables added: which kinds of log recorded each source (taken before de-duplication), and the IPS alerts. |
+| `spotter/load.py` | `vulnflow/normalize.py` | Nessus findings removed. Files that are not Zeek or Palo Alto logs are left out and listed. |
+| `spotter/schema.py` | `vulnflow/schema.py` | Findings and industrial events removed. Sessions gain the three fields above. |
+| `spotter/netmap.py`, `scanners.py` | same names | Reading of `network_map.csv` and `known_scanners.csv` only. |
+| `spotter/resources.py`, `errors.py` | same names | Settings are named `SPOTTER_...` instead of `VULNSCOPE_...`. |
 
 The Explorer page is put together from MAX's too:
 
 | Here | From MAX | What changed |
 |---|---|---|
-| `pentaiwatch/static/explorer3d.js` | `vulnflow/static/explorer3d.js` | Nothing. The 3D renderer, byte for byte. |
-| `pentaiwatch/static/vendor/three.min.js`, `three.LICENSE` | `vulnflow/static/vendor/` | Nothing. Three.js r149 (MIT). |
-| `pentaiwatch/static/vf_data.js` | `vulnflow/static/vf_data.js` | Three messages reworded. It unpacks the data inside the page. |
-| `pentaiwatch/static/explorer.css` | `vulnflow/static/explorer.css` | MAX's Graphite theme only, as one flat set of rules. Styles of views this tool does not have are gone. |
-| `pentaiwatch/static/explorer.js`, `explorer.html` | `vulnflow/static/explorer.js`, `explorer.html` | Written for this tool, because what is drawn is different: sources, sweeps and the services narrowed onto. The subnet packing, camera, mouse and keyboard controls, label placement and the "?" note follow MAX's. |
-| `pentaiwatch/static/timeline3d.js`, `timeline3d.css` | `vulnflow/static/timeline3d.js`, `timeline3d.css` | Written for this tool, because what is replayed is different: one source's sessions, bursts and pauses instead of every flow and alert. The tunnel, the lanes, the window buttons and slider, the camera views and the mouse controls follow MAX's. |
-| `pentaiwatch/explore.py` | `vulnflow/explore.py` | The scene is this tool's own. How the data is packed into the page (gzip in base64, scripts inline) is MAX's. |
+| `spotter/static/explorer3d.js` | `vulnflow/static/explorer3d.js` | Nothing. The 3D renderer, byte for byte. |
+| `spotter/static/vendor/three.min.js`, `three.LICENSE` | `vulnflow/static/vendor/` | Nothing. Three.js r149 (MIT). |
+| `spotter/static/vf_data.js` | `vulnflow/static/vf_data.js` | Three messages reworded. It unpacks the data inside the page. |
+| `spotter/static/explorer.css` | `vulnflow/static/explorer.css` | MAX's Graphite theme only, as one flat set of rules. Styles of views this tool does not have are gone. |
+| `spotter/static/explorer.js`, `explorer.html` | `vulnflow/static/explorer.js`, `explorer.html` | Written for this tool, because what is drawn is different: sources, sweeps and the services narrowed onto. The subnet packing, camera, mouse and keyboard controls, label placement and the "?" note follow MAX's. |
+| `spotter/static/timeline3d.js`, `timeline3d.css` | `vulnflow/static/timeline3d.js`, `timeline3d.css` | Written for this tool, because what is replayed is different: one source's sessions, bursts and pauses instead of every flow and alert. The tunnel, the lanes, the window buttons and slider, the camera views and the mouse controls follow MAX's. |
+| `spotter/explore.py` | `vulnflow/explore.py` | The scene is this tool's own. How the data is packed into the page (gzip in base64, scripts inline) is MAX's. |
 | `scripts/smoke/explorer_smoke.py` | same name | The same approach, with this page's checks. |
 
 The upload page follows MAX's:
 
 | Here | From MAX | What changed |
 |---|---|---|
-| `pentaiwatch/web/handler.py` | `vulnflow/web/handler.py` | The same host, origin, CSRF and access-token checks. Pages' scripts are named by hash in their policy, and a run's files are sent in a sandbox. |
-| `pentaiwatch/web/multipart.py` | `vulnflow/multipart.py` | Where each file goes is decided by the caller, so uploaded names and subfolders are kept. |
-| `pentaiwatch/web/runname.py`, `pentaiwatch/details.py` | `vulnflow/runname.py` | Split in two: run folder names, and the report name and description. The network field is left out: it is for MAX's Compare page. |
-| `pentaiwatch/static/web/details.js`, `folder_kind.js` | `vulnflow/static/upload.js` | Sending the report details with either form, and the Open report button. The sites list is left out. |
-| `pentaiwatch/saved.py` | `vulnflow/saved.py` | The same checks, for this tool's results.json and Explorer data. No other files are served from the old folder. |
-| `pentaiwatch/web/folders.py`, `static/web/folder_picker.js` | `vulnflow/web/folders.py`, `static/folder_picker.js` | The Docker container mode is left out. |
-| `pentaiwatch/static/web/busy.js`, `web.css` | `vulnflow/static/busy.js`, `forms.css` | The overlay as it is; the styles cut to these pages, light like the report and Graphite when the system is dark. |
-| `pentaiwatch/web/upload.py`, `runs.py`, `jobs.py`, `server.py`, `app.py`, `pages.py`, `routes.py` | `vulnflow/web/` | Written for this tool. A run goes on in the background and its page asks how it is going, so a long run never depends on one request. Nessus, the Security Assistant, Compare, settings and branding pages are left out. |
+| `spotter/web/handler.py` | `vulnflow/web/handler.py` | The same host, origin, CSRF and access-token checks. Pages' scripts are named by hash in their policy, and a run's files are sent in a sandbox. |
+| `spotter/web/multipart.py` | `vulnflow/multipart.py` | Where each file goes is decided by the caller, so uploaded names and subfolders are kept. |
+| `spotter/web/runname.py`, `spotter/details.py` | `vulnflow/runname.py` | Split in two: run folder names, and the report name and description. The network field is left out: it is for MAX's Compare page. |
+| `spotter/static/web/details.js`, `folder_kind.js` | `vulnflow/static/upload.js` | Sending the report details with either form, and the Open report button. The sites list is left out. |
+| `spotter/saved.py` | `vulnflow/saved.py` | The same checks, for this tool's results.json and Explorer data. No other files are served from the old folder. |
+| `spotter/web/folders.py`, `static/web/folder_picker.js` | `vulnflow/web/folders.py`, `static/folder_picker.js` | The Docker container mode is left out. |
+| `spotter/static/web/busy.js`, `web.css` | `vulnflow/static/busy.js`, `forms.css` | The overlay as it is; the styles cut to these pages, light like the report and Graphite when the system is dark. |
+| `spotter/web/upload.py`, `runs.py`, `jobs.py`, `server.py`, `app.py`, `pages.py`, `routes.py` | `vulnflow/web/` | Written for this tool. A run goes on in the background and its page asks how it is going, so a long run never depends on one request. Nessus, the Security Assistant, Compare, settings and branding pages are left out. |
 
 ## Development
 
@@ -920,7 +926,7 @@ code with the detection.
 
 ### Bundled samples
 
-`samples/` holds two fabricated Zeek `conn.log` files: PentAIWatch's copies of VulnScope MAX's ARTEX
+`samples/` holds two fabricated Zeek `conn.log` files: Spotter's copies of VulnScope MAX's ARTEX
 and CyberStrikeAI stories, with a made-up sweep added before each operator's first session (MAX's
 logs have none). `scripts/samples/build.py` adds the sweep and writes three Palo Alto traffic versions
 of each: with a start time, with elapsed seconds only, and with neither. Only the Zeek logs are

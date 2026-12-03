@@ -1,4 +1,4 @@
-# ARTEX sample (PentAIWatch copy)
+# ARTEX sample (Spotter copy)
 
 Fabricated. This is `conn.log` from VulnScope MAX's `samples/artex_ai_agentic_intrusion` (fictional
 Northfold Systems, `northfold.example`), with one change: before its first session, each outside
@@ -13,7 +13,7 @@ Rebuild it from MAX's log:
 
 Palo Alto versions (not committed): `python scripts/samples/build.py paloalto samples/artex_ai_agentic_intrusion/conn.log OUT`.
 
-## What PentAIWatch should find
+## What Spotter should find
 
 | Input | Result |
 | --- | --- |

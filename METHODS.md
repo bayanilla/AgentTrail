@@ -1,6 +1,6 @@
-# How PentAIWatch decides
+# How Spotter decides
 
-PentAIWatch looks at one direction only: sessions from outside addresses to your internal hosts.
+Spotter looks at one direction only: sessions from outside addresses to your internal hosts.
 For each outside source it asks whether the source swept many targets, then went back only to
 what answered, in short bursts separated by pauses the length of a model's think time. A plain
 scanner sweeps but rarely narrows. A person narrows but not at machine pace. The combination is
@@ -341,7 +341,7 @@ de-duplicated sessions as the detection, so a session both logs recorded counts 
   give the same picture. Every count on the page is of the whole run; where less is drawn, the
   page says how much.
 
-Those four limits are constants in `pentaiwatch/explore.py`, not settings: they say what a
+Those four limits are constants in `spotter/explore.py`, not settings: they say what a
 browser draws comfortably, not what counts as agentic.
 
 ## What the Timeline replays
@@ -371,7 +371,7 @@ worked out by the timing signal and travels to the page with the data.
   with n as small as fits, so the picture thins evenly from its first session to its last.
   Beyond 20,000 bursts the earliest are drawn. Beyond 14 subnets the rest share one lane. The
   counts on the page are of the whole, and where less is drawn the page says so. These limits are
-  constants in `pentaiwatch/explore.py` too.
+  constants in `spotter/explore.py` too.
 
 ## Data-quality rules
 
@@ -410,7 +410,7 @@ worked out by the timing signal and travels to the page with the data.
   `results.json` (`settings_files`) and on the first line under *Settings used*, each marked when
   it was found among the input files and not named on the command line. A file dropped into a
   log folder changes what is flagged, so it must not do that unseen.
-- When more than one `pentaiwatch.json` is found among the input files, the first is used and a
+- When more than one `spotter.json` is found among the input files, the first is used and a
   warning names the others.
 - A session recorded twice (two Zeek taps, or Zeek and a firewall) is counted once. See "When
   both logs are present".
