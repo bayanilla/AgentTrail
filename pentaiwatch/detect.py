@@ -65,6 +65,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from . import engine, frameworks
+from . import recon as recon_mod
 from .config import Config
 from .knownbad import KnownBad
 from .netmap import NetMap
@@ -531,6 +532,10 @@ class Detection:
     name_contacts: list[NameContact] = field(default_factory=list)
     name_contacts_total: int = 0
     web_logs: dict[str, int] = field(default_factory=dict)
+    # the starting phase (recon.py): addresses and the recon signs they showed, outside sources first,
+    # and how many there are in all (the list is capped). Recon seen, never a flag
+    recon: list[recon_mod.ReconSource] = field(default_factory=list)
+    recon_total: int = 0
     warnings: list[str] = field(default_factory=list)
     lookback_start: str | None = None
     lookback_end: str | None = None
@@ -600,6 +605,7 @@ def detect(con, cfg: Config, *, while_scored=None) -> Detection:
                                 "internal_nets (or network_map.csv) covers your address ranges.")
             return out
         out.warnings += _data_quality(con, cfg)
+        recon_signs = recon_mod.starter_ports(con, cfg) if cfg.recon.check else []
         out.candidates = _services(con, cfg)
         out.probing_sources = _probing(con, cfg)
         _narrowing(con, cfg)
@@ -656,6 +662,10 @@ def detect(con, cfg: Config, *, while_scored=None) -> Detection:
         _callback_status(out)
         _beacon_backing(cfg, out, beacons, bad)
         _web_status(out)
+        out.recon, out.recon_total = recon_mod.collect(recon_signs, _internal_test(cfg), nm)
+        recon_mod.mark(out.recon, {f.source for f in out.findings},
+                   {v.source for v in out.steady_sources} | {w.source for w in out.spray_sources}
+                   | {x.source for x in out.login_sources}, {k.source for k in out.known_sources})
         out.coverage = _coverage(con, cfg, out)
         listed_but_allowed = sorted(ip for ip in bad if ip in _allowed(con))
         if listed_but_allowed:
@@ -2092,6 +2102,8 @@ def _coverage(con, cfg: Config, out: Detection) -> list[Coverage]:
                              + ("" if len(seen) == 3 else "; not given: "
                                 + ", ".join(k + ".log" for k in ("dns", "http", "ssl") if k not in seen)) if seen
                              else "no Zeek dns.log, http.log or ssl.log was given; connection logs carry no names"))
+    rows.append(Coverage("Recon: tools' starter port sets", "checked" if cfg.recon.check else "not checked",
+                         "inbound TCP sessions with a time" if cfg.recon.check else "recon.check is off"))
     rows.append(Coverage("Fixed-interval calls out", "checked" if cfg.beacon.check else "not checked",
                          "internal hosts' sessions out with a logged start time" if cfg.beacon.check
                          else "beacon.check is off"))

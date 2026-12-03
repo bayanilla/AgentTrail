@@ -38,7 +38,7 @@ def _span(hours: float) -> str:
 
 
 def _n(count: int, word: str) -> str:
-    return f"{count:,} {word}{'' if count == 1 else 's'}"
+    return f"{count:,} {word}{'' if count == 1 else 'es' if word.endswith('s') else 's'}"
 
 
 def _either(words: list[str], last: str = "or") -> str:
@@ -134,6 +134,45 @@ def _outbound_lines(contacts: list[dict], hints: list[dict], callbacks: list[dic
                          f"{h['sessions']:,} ({h['answered']:,} answered) | {_when(h['first'])} to {_when(h['last'])} |")
         lines.append("")
     return lines + _callback_lines(callbacks, callbacks_total)
+
+
+RECON_ALSO = {"finding": "a finding below", "lead": "a lead below", "published address": "a published attacker address"}
+
+
+def _recon_lines(items: list[dict], total: int) -> list[str]:
+    """The starting phase: addresses and the recon signs they showed (recon seen, never a flag)."""
+    if not items:
+        return []
+    outside = sum(1 for r in items if not r["internal"])
+    lines = ["## Recon: the starting phase", "",
+             f"{_n(len(items), 'address')} showed the opening moves that the agentic pentest tools' own source "
+             "and documentation describe"
+             + (f" ({_n(outside, 'outside source')})" if outside and outside != len(items) else "")
+             + ". This is recon seen, not an attack: a person running the same commands looks the same, so a sign "
+             "here never flags a source on its own. Look at what each address did next in the rest of the report.",
+             "", "| Address | Recon seen | Hosts | Seen | Also |", "|---|---|---|---|---|"]
+    for r in items:
+        where = (f"{r['source']} (internal host{', ' + _cell(r['network']) if r.get('network') else ''})"
+                 if r["internal"] else r["source"])
+        signs, hosts = [], []
+        for g in r["signs"]:
+            more = f" and {g['hosts_total'] - len(g['hosts']):,} more" if g["hosts_total"] > len(g["hosts"]) else ""
+            signs.append(f"**{_cell(g['label'])}**: {_cell(g['detail'])}")
+            hosts.append(f"{', '.join(g['hosts'])}{more}")
+        lines.append(f"| {where} | {'; '.join(signs)} | {'; '.join(hosts)} | {_when(r['first'])} to "
+                     f"{_when(r['last'])} | {RECON_ALSO.get(r.get('also') or '', '')} |")
+    if total > len(items):
+        lines.append(f"| and {total - len(items):,} more | | | | |")
+    return lines + [""]
+
+
+def _recon_line(st: dict) -> str:
+    r = st.get("recon") or {}
+    if not r.get("check"):
+        return "- Recon: not checked (recon.check is off)."
+    sets = "; ".join(f"{label} ({', '.join(str(p) for p in ports)})" for label, ports in r.get("starter_sets", {}).items())
+    return (f"- Recon: a source whose first {r['opener_seconds']:g} seconds on a host tried every port of a starter "
+            f"set, and at most {r['max_extra_ports']} other(s), is listed: {sets or 'no sets'}.")
 
 
 def _read_from(files: list[dict]) -> str:
@@ -696,6 +735,7 @@ def markdown(res: dict) -> str:
                   "known_scanners.csv. The ranges are listed under Settings used.", ""]
     lines += _outbound_lines(det.get("outbound_contacts") or [], det.get("c2_hints") or [],
                              det.get("callbacks") or [], det.get("callbacks_total") or 0)
+    lines += _recon_lines(det.get("recon") or [], det.get("recon_total") or 0)
     lines += ["## Agentic activity", ""]
     # the Explorer page written next to the report, if any: {"file", "sources_drawn", "findings_drawn",
     # "timelines": the sources whose Timeline is in the page}
@@ -778,6 +818,9 @@ def markdown(res: dict) -> str:
               "- **Agentic tool user agent.** With Zeek's http.log, an address whose requests carry a "
               "framework's own name in the User-Agent header is named on sight, as context. It can be faked, and "
               "it never turns a lead into a flag.",
+              "- **Recon seen.** The opening moves the agentic tools' own source tells the agent to make, such as "
+              "a small fixed set of ports tried first on each host. Listed early so you see the start of an "
+              "engagement; it never flags a source and never turns a lead into a flag.",
               "- **Watched names.** With Zeek's dns, http or ssl log, an internal host that asked for an AI model "
               "API, a reseller or a request-capture service is named as a hint. It flags nothing.",
               "- **No overnight break** is extra evidence on a finding, a lead or a published address: the source "
@@ -862,6 +905,7 @@ def markdown(res: dict) -> str:
               _beacon_line(st),
               _nonstop_line(st),
               _web_line(st),
+              _recon_line(st),
               _targets_line(st),
               f"- Never flagged: {', '.join(st['allowlist'] + [k['cidr'] for k in res['known_scanners'] if not _is_auth(k)]) or 'nothing listed'}."
               + (f" That left out {_n(det['never_flagged_sources'], 'outside source')} with "

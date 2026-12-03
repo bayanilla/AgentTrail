@@ -415,6 +415,24 @@ drop one. *What could be checked* says which of the three logs were given.
 `"web": {"check": false}` reads those logs as before: counted and set aside. Palo Alto URL
 filtering logs are not read yet.
 
+### Recon: the starting phase
+
+Before an agentic tool sweeps anything big enough to score, it makes opening moves that its own
+source and documentation spell out. PentAIWatch lists those in a *Recon* section near the top of the
+report, so the start of an engagement is seen early. What each check looks for was read from the
+tools' published source (ARTEX, artex-global, Strix and Decepticon; [METHODS.md](METHODS.md#recon-the-starting-phase)
+names the files and dates). None of the tools was run and nothing was copied from them.
+
+- **Starter port sets.** The tools tell the agent to try a small fixed set of ports first on a host,
+  such as 22, 80, 443, 8080 and 8443. An outside source whose first `opener_seconds` (120) on a host
+  tried every port of a set, and at most `max_extra_ports` (2) others, is listed with the set's name.
+  A source that tries far more than that on a host is a sweep, which the rest of the report scores.
+
+Recon is seen, not an attack: a person typing the same nmap command looks the same. A recon sign
+never flags a source and never turns a lead into a flag. The section says when the same address is
+also a finding, a lead or a published attacker address. `"recon": {"check": false}` turns it off;
+`starter_sets` takes your own sets (a name and its ports; an empty list drops a set).
+
 ### MITRE ATT&CK and ATLAS labels
 
 Each detector carries the MITRE technique its behaviour corresponds to, so what a report finds can
@@ -579,6 +597,16 @@ first is used, a warning names the others, and `--config` settles it.
       "AI model API": ["api.anthropic.com", "api.deepseek.com", "open.bigmodel.cn", "api.x.ai"],
       "AI model reseller named in ARTEX reporting": ["xcai.pro"],
       "Request-capture or callback service": ["webhook.site", "dnslog.cn"]
+    }
+  },
+  "recon": {
+    "check": true,
+    "opener_seconds": 120,
+    "max_extra_ports": 2,
+    "starter_sets": {
+      "Quick web and SSH check (Strix, Decepticon)": [22, 80, 443, 8080, 8443],
+      "Host discovery probes (Strix)": [22, 80, 443, 445, 3389],
+      "Windows and SSH service check (Strix)": [22, 80, 443, 445, 3389, 5985, 5986]
     }
   },
   "targets": {
