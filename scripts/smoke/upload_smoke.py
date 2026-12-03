@@ -93,7 +93,7 @@ def main() -> int:
             page, errors = ctx.new_page(), []
             watch(page, errors)
             page.goto(url)
-            check(page.title() == "PentAIWatch" and page.locator("#analyze-folder").is_visible(),
+            check(page.title() == "Spotter" and page.locator("#analyze-folder").is_visible(),
                   f"upload page opens ({scheme})")
             page.screenshot(path=str(shots / f"upload-{scheme}.png"), full_page=True)
             if scheme == "dark":

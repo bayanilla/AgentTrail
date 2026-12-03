@@ -127,7 +127,7 @@ def index(req, run_id: str):
                  '<p class="hint error" id="busy-note" role="status" aria-live="polite"></p>')
         body = (f"<h1>Analyzing{heading}</h1><p class=\"hint\">{source} · started {started}</p>"
                 + busy_overlay("Analyzing…", RUNNING_HINT, shown=True, extra=extra))
-        return req.send_page(200, page(f"{tab}Analyzing · PentAIWatch", body, [asset("run.js")],
+        return req.send_page(200, page(f"{tab}Analyzing · Spotter", body, [asset("run.js")],
                                        {"status": f"/runs/{run_id}/status", "elapsed": round(elapsed, 1)}))
     where = (f'<p class="hint">{source} · started {started}'
              + (f" · took {_took(status.get('seconds'))}" if status.get("seconds") is not None
@@ -137,13 +137,13 @@ def index(req, run_id: str):
         body = (f"<h1>The analysis stopped{heading}</h1>" + where
                 + "<p>It was still running when the upload page's server stopped, so it has no results. "
                   "Start it again from the upload page.</p><p><a href=\"/\">Back to the upload page</a></p>")
-        return req.send_page(200, page(f"{tab}Stopped · PentAIWatch", body))
+        return req.send_page(200, page(f"{tab}Stopped · Spotter", body))
     if st == "failed":
         body = (f"<h1>The analysis did not finish{heading}</h1>" + where
                 + f'<p class="error" role="alert"><strong>{html.escape(str(status.get("message") or ""))}</strong></p>'
                   "<p><a href=\"/\">Back to the upload page</a></p>")
-        return req.send_page(200, page(f"{tab}Failed · PentAIWatch", body))
-    return req.send_page(200, page(f"{tab}Results · PentAIWatch", _done(app, run_id, status, where, heading)))
+        return req.send_page(200, page(f"{tab}Failed · Spotter", body))
+    return req.send_page(200, page(f"{tab}Results · Spotter", _done(app, run_id, status, where, heading)))
 
 
 def _done(app, run_id: str, status: dict, where: str, heading: str) -> str:

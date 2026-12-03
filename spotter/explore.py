@@ -490,7 +490,7 @@ def read_data(page: str) -> dict:
 
 def page_data(scene: dict, res: dict) -> dict:
     """What goes into the page: the scene plus what the header needs from the results."""
-    return {"tool": {"name": "PentAIWatch", "version": __version__}, "sessions": res.get("sessions", 0),
+    return {"tool": {"name": "Spotter", "version": __version__}, "sessions": res.get("sessions", 0),
             "log_sources": res.get("log_sources", []), "limits": {"sources": MAX_SOURCES, "subnets": MAX_SUBNETS,
                                                                   "hosts": MAX_HOSTS, "services": MAX_SERVICES},
             # the timing settings, so the page can say what "an agent's pace" meant in this run
@@ -509,7 +509,7 @@ def html(scene: dict, res: dict) -> str:
 
 def _title(res: dict) -> str:
     name = (res.get("report") or {}).get("name")
-    return (escape(name) + " · " if name else "") + "Explorer · PentAIWatch"
+    return (escape(name) + " · " if name else "") + "Explorer · Spotter"
 
 
 def write_html(fh, scene: dict, res: dict) -> None:

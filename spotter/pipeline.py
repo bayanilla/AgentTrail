@@ -42,7 +42,7 @@ def _lines(s, why: str) -> str:
     return f", line {at[0]:,}" if len(at) == 1 else f", e.g. lines {', '.join(f'{n:,}' for n in at)}" if at else ""
 
 
-# Rows left out by design, not because the file is damaged or laid out in a way PentAIWatch misreads.
+# Rows left out by design, not because the file is damaged or laid out in a way Spotter misreads.
 EXPECTED_DROPS = ("session-start record", "log type not used", "Zeek bookkeeping log", "header row repeated",
                   "conn record missing connection fields")
 DAMAGED_SHARE = 0.1          # warn when more than this share of a file's rows could not be read
@@ -142,7 +142,7 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
     logs = [f for f in files if not (config.is_config_file(f) or netmap.is_map_file(f) or scanners.is_list_file(f)
                                      or knownbad.is_list_file(f) or os.path.basename(f).lower() in NOTES)]
     if not logs:
-        raise UserError("No log files were given. Point PentAIWatch at Zeek conn.log files, Palo Alto "
+        raise UserError("No log files were given. Point Spotter at Zeek conn.log files, Palo Alto "
                         "traffic logs, or a folder of them.")
     with resources.job_slot():
         budget = resources.plan(workdir=workdir)
@@ -154,7 +154,7 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
                       if cfg.web.check or cfg.recon.check else {})})
         try:
             if not ds.flows:
-                raise UserError("No sessions could be read from the input. PentAIWatch needs Zeek conn.log "
+                raise UserError("No sessions could be read from the input. Spotter needs Zeek conn.log "
                                 "(TSV or JSON) or Palo Alto traffic logs (CSV export or syslog lines), "
                                 "plain or .gz." + _why_empty(ds.stats))
             warnings = list(setup) + input_warnings(ds.stats)
@@ -169,7 +169,7 @@ def run(paths: list[str], outdir: str, cfg: Config | None = None, *, config_path
                                while_scored=lambda con, found: scene.update(explore.collect(con, cfg, found)))
             res = {
                 "schema_version": RESULTS_SCHEMA_VERSION,
-                "tool": {"name": "PentAIWatch", "version": __version__},
+                "tool": {"name": "Spotter", "version": __version__},
                 "report": details.clean((report or {}).get("name"), (report or {}).get("description")),
                 "inputs": [{"file": s.file, "format": s.fmt, "read": s.read, "kept": s.kept,
                             "dropped": dict(s.dropped), "dropped_lines": dict(s.lines),

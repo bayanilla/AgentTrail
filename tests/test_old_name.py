@@ -20,7 +20,7 @@ class OldNames(unittest.TestCase):
     def test_python_m_pentaiwatch_still_runs(self):
         r = python("-m", "pentaiwatch", "--version")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("0.1.0", r.stdout)
+        self.assertIn("Spotter 0.1.0", r.stdout)
         self.assertIn("now Spotter", r.stderr)
 
     def test_old_settings_names_are_read(self):

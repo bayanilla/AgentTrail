@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check PentAIWatch on a real capture: Brim's public WRCCDC 2018 Zeek logs, a million sessions.
+"""Check Spotter on a real capture: Brim's public WRCCDC 2018 Zeek logs, a million sessions.
 
     python3 scripts/realdata/fetch.py DATA_DIR
     python3 scripts/realdata/check.py DATA_DIR WORK_DIR
@@ -10,15 +10,15 @@ is private, so the competition network 10.47.0.0/16 is set as internal and the r
 
 What is checked:
 
-1. The counts PentAIWatch reports (sessions, inbound sessions, outside sources, sweeping sources)
+1. The counts Spotter reports (sessions, inbound sessions, outside sources, sweeping sources)
    against the same counts worked out here by a separate, plain reader of conn.log that shares
-   no code with PentAIWatch.
+   no code with Spotter.
 2. The TSV and JSON forms of the log give the same result.
 3. Nothing in the capture itself is flagged as agentic, and the other signals (published
    addresses, fixed-interval repetition, high-rate repeated connections, rotating sources) find what EXPECTED
    says, from every form of the log. One source sweeps and then narrows, an nmap run: a
    ping sweep, a port scan, then service detection on what answered. Its pace is what tells it
-   from an agentic tool, and the bursts and pauses PentAIWatch counts for it are the ones the
+   from an agentic tool, and the bursts and pauses Spotter counts for it are the ones the
    plain reader counts: 6 bursts, 5 pauses, none of them 20 to 35 seconds long.
 4. The synthetic agentic source the unit tests use, added to the capture, IS flagged, at level 1:
    from Zeek alone, from a Palo Alto form of the same sessions alone, and from both. Its bursts
@@ -131,7 +131,7 @@ def rhythm(starts: list[int]) -> dict:
 
 
 def ground_truth(conn_log: str) -> dict:
-    """The capture's counts from a plain reading of conn.log (TSV), sharing no code with PentAIWatch."""
+    """The capture's counts from a plain reading of conn.log (TSV), sharing no code with Spotter."""
     net = ipaddress.ip_network(INTERNAL)
     inside: dict[str, bool] = {}
 
@@ -187,7 +187,7 @@ def analyze(name: str, inputs: list[str], work: str) -> dict:
     done = subprocess.run([sys.executable, "-m", "spotter", "analyze", *inputs, "-o", out, "--config", cfg,
                            "--workdir", os.path.join(work, "tmp")], cwd=ROOT, capture_output=True, text=True)
     if done.returncode:
-        sys.exit(f"PentAIWatch failed on {name}:\n{done.stdout}\n{done.stderr}")
+        sys.exit(f"Spotter failed on {name}:\n{done.stdout}\n{done.stderr}")
     with open(os.path.join(out, "results.json"), encoding="utf-8") as fh:
         res = json.load(fh)
     res["seconds"] = round(time.time() - started, 1)

@@ -1,7 +1,7 @@
 """Published attacker addresses: a source on this list is flagged and named whatever its traffic
 looked like.
 
-PentAIWatch carries a list of the addresses that vendors published for ARTEX, CyberStrikeAI, Cairn
+Spotter carries a list of the addresses that vendors published for ARTEX, CyberStrikeAI, Cairn
 and other AI-assisted activity (``data/known_bad.csv``, see scripts/known_bad/build.py for where each row comes from).
 Your own list can be added in the same shape:
 
@@ -12,7 +12,7 @@ Your own list can be added in the same shape:
 Only the address is required; ``#`` starts a comment and the header row is optional. A file named
 ``known_bad.csv`` in an input folder is used automatically (it is not read as a log), or pass one
 with ``--known-bad``. The bundled list can be turned off with the setting ``known_bad_bundled``.
-The list is only ever read from disk: PentAIWatch never fetches a feed.
+The list is only ever read from disk: Spotter never fetches a feed.
 """
 from __future__ import annotations
 

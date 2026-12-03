@@ -30,7 +30,7 @@ def check(text: str | None = None) -> None:
     shown = text if text is not None else duckdb.__version__
     fix = "Upgrade it with:  pip install --upgrade duckdb"
     if found < MINIMUM:
-        raise UserError(f"DuckDB {shown} is too old for PentAIWatch, which needs "
+        raise UserError(f"DuckDB {shown} is too old for Spotter, which needs "
                         f"{'.'.join(map(str, MINIMUM))} or newer. {fix}")
     if found in BROKEN:
         raise UserError(f"DuckDB {shown} cannot be used: {BROKEN[found]}. {fix}")

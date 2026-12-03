@@ -1,6 +1,6 @@
 """The two bundled samples, from Zeek, from Palo Alto with and without a start time, and both.
 
-samples/ holds PentAIWatch's copies of VulnScope MAX's ARTEX and CyberStrikeAI stories, with a
+samples/ holds Spotter's copies of VulnScope MAX's ARTEX and CyberStrikeAI stories, with a
 made-up sweep added (scripts/samples/build.py says how). The Palo Alto versions are written by the
 same script at test time, so only the Zeek logs are kept in the repository.
 

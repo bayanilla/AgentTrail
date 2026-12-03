@@ -1,5 +1,5 @@
 """Network map: the address ranges that are yours, with names. Taken from VulnScope MAX
-(vulnflow/netmap.py). PentAIWatch treats every range in the map as internal and uses the names in
+(vulnflow/netmap.py). Spotter treats every range in the map as internal and uses the names in
 the report.
 
 The map is a small CSV with a header row:

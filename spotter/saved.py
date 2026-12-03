@@ -33,7 +33,7 @@ def _json(text: str, what: str):
     try:
         return json.loads(text)
     except RecursionError:
-        raise SavedRunError(f"{what} is nested too deeply to be a PentAIWatch file.") from None
+        raise SavedRunError(f"{what} is nested too deeply to be a Spotter file.") from None
     except ValueError as exc:
         raise SavedRunError(f"{what} is not valid JSON ({exc}).") from None
 
@@ -42,30 +42,30 @@ def _need(obj: dict, key: str, kind, where: str = "results.json"):
     value = obj.get(key)
     if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
         name = {dict: "an object", list: "a list", str: "text", int: "a number"}.get(kind, kind.__name__)
-        raise SavedRunError(f"This doesn't look like a PentAIWatch {where}: \"{key}\" is missing or is not {name}.")
+        raise SavedRunError(f"This doesn't look like a Spotter {where}: \"{key}\" is missing or is not {name}.")
     return value
 
 
 def check_results(res) -> dict:
     """A parsed results.json, checked for what the report reads. Raises SavedRunError with a reason."""
     if not isinstance(res, dict):
-        raise SavedRunError("This doesn't look like a PentAIWatch results.json: the top level is not an object.")
+        raise SavedRunError("This doesn't look like a Spotter results.json: the top level is not an object.")
     tool = res.get("tool") if isinstance(res.get("tool"), dict) else {}
-    if tool.get("name") not in ("PentAIWatch", "Spotter"):     # PentAIWatch: reports from before the rename
-        raise SavedRunError("This results.json was not written by PentAIWatch.")
+    if tool.get("name") not in ("Spotter", "PentAIWatch"):     # PentAIWatch: reports from before the rename
+        raise SavedRunError("This results.json was not written by Spotter.")
     version = res.get("schema_version")
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
         raise SavedRunError("results.json has an unreadable \"schema_version\".")
     if version > RESULTS_SCHEMA_VERSION:
-        raise SavedRunError(f"This results.json was written by a newer PentAIWatch (results format {version}; "
-                            f"this copy reads up to {RESULTS_SCHEMA_VERSION}). Update PentAIWatch and try again.")
+        raise SavedRunError(f"This results.json was written by a newer Spotter (results format {version}; "
+                            f"this copy reads up to {RESULTS_SCHEMA_VERSION}). Update Spotter and try again.")
     _need(res, "sessions", int)
     for key in ("warnings", "log_sources", "inputs"):
         _need(res, key, list)
     det = _need(res, "detection", dict)
     found = _need(det, "findings", list, "results.json detection")
     if not all(isinstance(f, dict) and isinstance(f.get("source"), str) for f in found):
-        raise SavedRunError("This doesn't look like a PentAIWatch results.json: a finding has no source.")
+        raise SavedRunError("This doesn't look like a Spotter results.json: a finding has no source.")
     if "report" in res and not isinstance(res["report"], dict):
         raise SavedRunError("results.json \"report\" must be an object.")
     return res
@@ -76,7 +76,7 @@ def explorer_scene(text: str, res: dict) -> dict:
     try:
         data = explore.read_data(text)
     except RecursionError:
-        raise SavedRunError("The Explorer data in explorer.html is nested too deeply to be a PentAIWatch file.") from None
+        raise SavedRunError("The Explorer data in explorer.html is nested too deeply to be a Spotter file.") from None
     except ValueError as exc:
         raise SavedRunError(f"explorer.html in that folder cannot be read: {exc}.") from None
     if not isinstance(data, dict):
@@ -130,6 +130,6 @@ def write(res: dict, scene: dict | None, outdir: str) -> dict[str, str]:
             paths[explore.FILENAME] = explore.write(scene, res, outdir)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         detail = f"missing field {exc}" if isinstance(exc, KeyError) else str(exc)[:200]
-        raise SavedRunError("This results.json can't be written out by this version of PentAIWatch "
+        raise SavedRunError("This results.json can't be written out by this version of Spotter "
                             f"({detail}). It may be from a much older version, or edited.") from None
     return paths

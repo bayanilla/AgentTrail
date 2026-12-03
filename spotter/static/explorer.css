@@ -1,4 +1,4 @@
-/* PentAIWatch Explorer. The look is VulnScope MAX's Graphite theme (vulnflow/static/explorer.css):
+/* Spotter Explorer. The look is VulnScope MAX's Graphite theme (vulnflow/static/explorer.css):
    flat neutral panels, one teal accent, 4px corners, colour kept for what needs attention.
    Only the rules this page uses are here, written as one set instead of a base plus theme overrides. */
 :root{--bg:#111214;--fg:#e6e6e3;--muted:#a0a19d;--line:#2b2d31;--panel:#17181b;--ctl:#1e2024;--ctl-line:#3a3c41;

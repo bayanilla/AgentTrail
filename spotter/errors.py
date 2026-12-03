@@ -1,4 +1,4 @@
-"""The one exception type whose message is meant for the person running PentAIWatch."""
+"""The one exception type whose message is meant for the person running Spotter."""
 from __future__ import annotations
 
 

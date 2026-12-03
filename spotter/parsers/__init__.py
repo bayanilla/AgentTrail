@@ -1,5 +1,5 @@
 """Format detection and dispatch. Taken from VulnScope MAX (vulnflow/parsers/__init__.py),
-trimmed to the two sources PentAIWatch reads: Zeek logs and Palo Alto traffic/threat logs."""
+trimmed to the two sources Spotter reads: Zeek logs and Palo Alto traffic/threat logs."""
 from __future__ import annotations
 
 import gzip

@@ -1,6 +1,6 @@
 """Disk-backed storage for large log sets.
 
-Taken from VulnScope MAX (vulnflow/store.py), trimmed to what PentAIWatch needs. Parsers stream
+Taken from VulnScope MAX (vulnflow/store.py), trimmed to what Spotter needs. Parsers stream
 sessions into this module in batches. They are written to Parquet files inside a local working
 directory, then de-duplicated and sorted with DuckDB SQL into a single on-disk ``flows`` table
 that the detector queries. Each input file gets its own ``PartWriter``, so files can be parsed in
@@ -141,7 +141,7 @@ class Store:
         3. A firewall record kept in step 1 or 2 takes the START time of the Zeek record it
            replaced. Zeek's ts is always the session start, to the microsecond; the firewall's
            time is in whole seconds, may be worked out from an end time, or may be an end time.
-           (PentAIWatch only: VulnScope MAX keeps the firewall's time.)
+           (Spotter only: VulnScope MAX keeps the firewall's time.)
         Returns (exact duplicates removed, cross-sensor duplicates removed).
         """
         con = self.con
@@ -417,7 +417,7 @@ def _has_parquet(path: str) -> bool:
 
 def no_downloads(con) -> None:
     """DuckDB's clients fetch an extension from the internet the first time a query needs one, and
-    load any extension already on this machine. PentAIWatch needs only what is built into DuckDB,
+    load any extension already on this machine. Spotter needs only what is built into DuckDB,
     so both are switched off: a run never downloads code, and works with no network."""
     con.execute("SET autoinstall_known_extensions = false")
     con.execute("SET autoload_known_extensions = false")

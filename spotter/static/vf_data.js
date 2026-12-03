@@ -1,5 +1,5 @@
 // The Explorer data: gzip in base64 inside #vf-data, unpacked once here for the page.
-// Taken from VulnScope MAX (vulnflow/static/vf_data.js); only the messages are reworded for PentAIWatch.
+// Taken from VulnScope MAX (vulnflow/static/vf_data.js); only the messages are reworded for Spotter.
 //
 // The browser's own gzip decoder (DecompressionStream) unpacks it in the background, so a big report
 // shows "Unpacking" instead of a frozen tab; no JavaScript library is needed and the page still opens
@@ -127,6 +127,6 @@ async function load() {
 document.documentElement.dataset.vf = 'loading';
 const timer = setTimeout(() => { if (!data && !window.VF_ERROR) note('Unpacking report data…'); }, SHOW_AFTER_MS);
 load().catch(() => fail('This Explorer file is damaged.',
-  'Its data could not be unpacked. Run PentAIWatch on the logs again to rebuild it.'))
+  'Its data could not be unpacked. Run Spotter on the logs again to rebuild it.'))
   .finally(() => clearTimeout(timer));
 })();
